@@ -1,0 +1,25 @@
+# AGIP-GAS · Venta diaria de cilindros GLP (VEPAGAS)
+
+Sistema para registrar la venta diaria de cilindros de gas y generar las hojas de registro para el SRI.
+
+- **App móvil** para vendedores (funciona sin internet) — *por construir, en Flutter*
+- **Panel web** para el administrador — *por construir*
+- **Backend** Flask (MVC) en Render, base de datos en Supabase, comprobantes en Google Drive
+
+## Estado
+| Parte | Estado |
+|---|---|
+| Análisis y diseño | `docs/` |
+| Prototipos navegables | `prototipo/` (abrir los `.html` en el navegador; datos de ejemplo) |
+| Backend | `backend/` — pasos 1 y 2 de 9: estructura MVC, modelos y migraciones |
+| Primer intento con Apps Script | `legacy-apps-script/` (descartado) |
+
+## Documentos
+1. [Análisis y alcance](docs/01-analisis-y-alcance.md)
+2. [Diseño de interacción](docs/02-diseno-ihc.md)
+3. [Arquitectura del backend](docs/03-arquitectura-backend.md)
+
+## Backend
+Instrucciones en [backend/README.md](backend/README.md). Los secretos van en variables de entorno, nunca en el repositorio.
+
+> Los datos de los prototipos son inventados. `Registro_Venta_GAS.pdf` es el formato de la hoja de registro.

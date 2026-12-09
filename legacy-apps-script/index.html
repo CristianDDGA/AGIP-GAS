@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ventas de gas</title>
+<style>
+  :root { --c:#d9480f; --bg:#f6f4f1; --ink:#222; --mut:#6b6b6b; --ok:#2b8a3e; --err:#c92a2a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--c); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  #modo { font-size:11px; background:#0003; padding:2px 8px; border-radius:10px; }
+  nav { display:flex; background:#fff; border-bottom:1px solid #ddd; }
+  nav button { flex:1; padding:12px 4px; border:0; background:none; font-size:14px; border-bottom:3px solid transparent; cursor:pointer; }
+  nav button.on { border-color:var(--c); color:var(--c); font-weight:600; }
+  main { max-width:560px; margin:0 auto; padding:14px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:#fff; border-radius:10px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px #0001; }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:11px; font-size:16px; border:1px solid #ccc; border-radius:8px; background:#fff; }
+  input.bad { border-color:var(--err); } input.good { border-color:var(--ok); }
+  .msg { font-size:13px; margin-top:4px; min-height:16px; } .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  button.p { width:100%; padding:14px; font-size:16px; background:var(--c); color:#fff; border:0; border-radius:10px; margin-top:14px; cursor:pointer; }
+  button.p:disabled { opacity:.5; }
+  button.s { padding:10px 14px; border:1px solid var(--c); background:#fff; color:var(--c); border-radius:8px; cursor:pointer; }
+  .tot { display:flex; justify-content:space-between; padding:3px 0; }
+  .tot.big { font-size:20px; font-weight:700; border-top:1px solid #ddd; margin-top:6px; padding-top:8px; }
+  .bank { text-align:center; } .bank img { max-width:220px; width:100%; margin:8px auto; display:block; }
+  .acct { font-size:22px; font-weight:700; letter-spacing:1px; }
+  .prev { max-width:100%; max-height:200px; border-radius:8px; margin-top:8px; display:none; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td,th { padding:6px 4px; border-bottom:1px solid #eee; text-align:left; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:8px; display:none; max-width:90%; }
+  #toast.err { background:var(--err); }
+</style>
+</head>
+<body>
+<header><h1>🔥 Ventas de gas</h1><span id="modo"></span></header>
+<nav>
+  <button data-t="venta" class="on">Nueva venta</button>
+  <button data-t="cuenta">Cuenta</button>
+  <button data-t="hist">Historial</button>
+  <button data-t="cfg">Config.</button>
+</nav>
+<main>
+
+<!-- ============ VENTA ============ -->
+<section id="venta" class="on">
+  <div class="card">
+    <label for="cedula">Cédula del cliente</label>
+    <input id="cedula" inputmode="numeric" maxlength="10" placeholder="10 dígitos" autocomplete="off">
+    <div class="msg" id="msgCedula"></div>
+
+    <label for="nombre">Nombre</label>
+    <input id="nombre" autocomplete="off">
+    <div class="row">
+      <div><label for="tel">Teléfono</label><input id="tel" inputmode="tel"></div>
+      <div><label for="cant">Cantidad de tanques</label><input id="cant" type="number" min="1" max="500" value="1" inputmode="numeric"></div>
+    </div>
+    <label for="dir">Dirección</label>
+    <input id="dir">
+    <label for="pago">Forma de pago</label>
+    <select id="pago"><option>Efectivo</option><option>Transferencia</option></select>
+
+    <div id="boxTransf" style="display:none">
+      <div class="card bank" id="bankInfo" style="margin-top:12px"></div>
+      <label for="foto">Foto del comprobante de transferencia</label>
+      <input id="foto" type="file" accept="image/*" capture="environment">
+      <img id="prevFoto" class="prev" alt="Vista previa del comprobante">
+    </div>
+
+    <label for="obs">Observación (opcional)</label>
+    <textarea id="obs" rows="2"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="tot"><span>Precio oficial por tanque</span><span id="tPrecio"></span></div>
+    <div class="tot"><span>Subtotal</span><span id="tSub"></span></div>
+    <div class="tot"><span id="tIvaLbl">IVA</span><span id="tIva"></span></div>
+    <div class="tot big"><span>Total</span><span id="tTotal"></span></div>
+  </div>
+  <button class="p" id="btnGuardar">Registrar venta</button>
+</section>
+
+<!-- ============ CUENTA ============ -->
+<section id="cuenta">
+  <div class="card bank" id="bankInfo2"></div>
+  <div class="card">
+    <b>Guardar foto de una cuenta</b>
+    <label for="cDesc">Descripción</label>
+    <input id="cDesc" placeholder="Ej: Cuenta de Juan Pérez - Pichincha">
+    <label for="cFoto">Foto</label>
+    <input id="cFoto" type="file" accept="image/*" capture="environment">
+    <button class="p" id="btnCuenta">Guardar en registro</button>
+  </div>
+</section>
+
+<!-- ============ HISTORIAL ============ -->
+<section id="hist">
+  <div class="card"><table id="tabla"></table></div>
+  <button class="s" id="btnRef">Actualizar</button>
+</section>
+
+<!-- ============ CONFIG ============ -->
+<section id="cfg">
+  <div class="card">
+    <label for="pin">PIN de administrador</label>
+    <input id="pin" type="password" inputmode="numeric">
+    <div class="row">
+      <div><label for="cPrecio">Precio oficial (sin IVA)</label><input id="cPrecio" type="number" step="0.01" min="0"></div>
+      <div><label for="cIva">IVA %</label><input id="cIva" type="number" step="0.01" min="0" max="100"></div>
+    </div>
+    <label for="cBanco">Banco</label><input id="cBanco">
+    <div class="row">
+      <div><label for="cTipo">Tipo</label><input id="cTipo"></div>
+      <div><label for="cNum">Número de cuenta</label><input id="cNum" inputmode="numeric"></div>
+    </div>
+    <label for="cTit">Titular</label><input id="cTit">
+    <label for="cQr">Imagen del QR (opcional)</label>
+    <input id="cQr" type="file" accept="image/*">
+    <button class="p" id="btnCfg">Guardar configuración</button>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+/* ===== Validación de cédula ecuatoriana (módulo 10) ===== */
+function validarCedula(ced) {
+  ced = String(ced || '').trim();
+  if (!/^\d{10}$/.test(ced)) return false;
+  var prov = parseInt(ced.substr(0, 2), 10);
+  if (!((prov >= 1 && prov <= 24) || prov === 30)) return false;
+  if (parseInt(ced.charAt(2), 10) > 5) return false;
+  var suma = 0;
+  for (var i = 0; i < 9; i++) {
+    var n = parseInt(ced.charAt(i), 10) * (i % 2 === 0 ? 2 : 1);
+    if (n > 9) n -= 9;
+    suma += n;
+  }
+  return ((10 - (suma % 10)) % 10) === parseInt(ced.charAt(9), 10);
+}
+
+/* ===== Capa de acceso al backend (Apps Script o modo demo) ===== */
+var DEMO = !(window.google && google.script && google.script.run);
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!DEMO) return new Promise(function (ok, ko) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { ko(new Error(e.message || e)); });
+    r[fn].apply(r, args);
+  });
+  return Promise.resolve().then(function () { return demo[fn].apply(null, args); });
+}
+var demo = (function () {
+  var mem = {}; // respaldo en memoria si localStorage no está disponible
+  var L = function (k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return mem[k] || d; } };
+  var S = function (k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  var cfg = function () { return L('cfg', { precioOficial: 3, ivaPorcentaje: 15, banco: 'Banco Pichincha', tipoCuenta: 'Ahorros', numeroCuenta: '', titularCuenta: '', qr: '' }); };
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  return {
+    getConfig: cfg,
+    guardarConfig: function (pin, c) {
+      if (pin !== '1234') throw new Error('PIN incorrecto');
+      var n = { precioOficial: +c.precioOficial, ivaPorcentaje: +c.ivaPorcentaje, banco: c.banco, tipoCuenta: c.tipoCuenta,
+                numeroCuenta: c.numeroCuenta, titularCuenta: c.titularCuenta, qr: c.qrBase64 || cfg().qr };
+      S('cfg', n); return n;
+    },
+    buscarCliente: function (ced) { return L('clientes', {})[ced] || null; },
+    registrarVenta: function (v) {
+      if (!validarCedula(v.cedula)) throw new Error('Cédula inválida');
+      if (v.formaPago === 'Transferencia' && !v.comprobanteBase64) throw new Error('Falta la foto del comprobante');
+      var c = cfg(), sub = r2(v.cantidad * c.precioOficial), iva = r2(sub * c.ivaPorcentaje / 100), tot = r2(sub + iva);
+      var cl = L('clientes', {}); cl[v.cedula] = { cedula: v.cedula, nombre: v.nombre, telefono: v.telefono, direccion: v.direccion }; S('clientes', cl);
+      var vs = L('ventas', []); var id = 'V-' + Date.now();
+      vs.unshift({ id: id, fecha: new Date().toLocaleString(), cliente: v.nombre, cantidad: v.cantidad, total: tot, pago: v.formaPago, comprobante: v.comprobanteBase64 ? '(demo)' : '' });
+      S('ventas', vs.slice(0, 50));
+      return { id: id, subtotal: sub, iva: iva, total: tot };
+    },
+    ultimasVentas: function (n) { return L('ventas', []).slice(0, n); },
+    registrarFotoCuenta: function (d, f) { if (!f) throw new Error('Falta la foto'); return { url: '(demo)' }; }
+  };
+})();
+
+/* ===== Utilidades ===== */
+var $ = function (id) { return document.getElementById(id); };
+var CFG = null, FOTO = null, CFOTO = null, QR = null;
+var money = function (n) { return '$' + (Math.round(n * 100) / 100).toFixed(2); };
+
+function toast(t, err) {
+  var el = $('toast'); el.textContent = t; el.className = err ? 'err' : ''; el.style.display = 'block';
+  clearTimeout(toast.h); toast.h = setTimeout(function () { el.style.display = 'none'; }, 3500);
+}
+
+/** Reduce la imagen a máx. 1280px y la devuelve como data URL JPEG. */
+function comprimir(file) {
+  return new Promise(function (ok, ko) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = function () { ko(new Error('No se pudo leer la imagen')); };
+    img.src = url;
+  });
+}
+
+/* ===== Pestañas ===== */
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('nav button, section').forEach(function (e) { e.classList.remove('on'); });
+    b.classList.add('on'); $(b.dataset.t).classList.add('on');
+    if (b.dataset.t === 'hist') cargarHist();
+  };
+});
+
+/* ===== Config / datos bancarios ===== */
+function pintarBanco() {
+  var h = '<b>' + esc(CFG.banco) + (CFG.tipoCuenta ? ' · ' + esc(CFG.tipoCuenta) : '') + '</b>' +
+    (CFG.numeroCuenta ? '<div class="acct">' + esc(CFG.numeroCuenta) + '</div>' : '<div class="msg">Número de cuenta no configurado</div>') +
+    (CFG.titularCuenta ? '<div>' + esc(CFG.titularCuenta) + '</div>' : '') +
+    (CFG.qr ? '<img alt="QR de la cuenta" src="' + CFG.qr + '">' : '');
+  $('bankInfo').innerHTML = h; $('bankInfo2').innerHTML = h;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+function aplicarConfig(c) {
+  CFG = c; pintarBanco(); calcular();
+  $('cPrecio').value = c.precioOficial; $('cIva').value = c.ivaPorcentaje; $('cBanco').value = c.banco;
+  $('cTipo').value = c.tipoCuenta; $('cNum').value = c.numeroCuenta; $('cTit').value = c.titularCuenta;
+}
+
+function calcular() {
+  if (!CFG) return;
+  var q = Math.max(0, parseInt($('cant').value, 10) || 0);
+  var sub = Math.round(q * CFG.precioOficial * 100) / 100, iva = Math.round(sub * CFG.ivaPorcentaje) / 100;
+  $('tPrecio').textContent = money(CFG.precioOficial); $('tSub').textContent = money(sub);
+  $('tIvaLbl').textContent = 'IVA (' + CFG.ivaPorcentaje + '%)'; $('tIva').textContent = money(iva);
+  $('tTotal').textContent = money(sub + iva);
+}
+$('cant').oninput = calcular;
+$('pago').onchange = function () { $('boxTransf').style.display = this.value === 'Transferencia' ? 'block' : 'none'; };
+
+/* ===== Cédula ===== */
+var cedOk = false;
+$('cedula').oninput = function () {
+  var v = this.value = this.value.replace(/\D/g, '').slice(0, 10), m = $('msgCedula');
+  cedOk = false; this.className = ''; m.className = 'msg'; m.textContent = '';
+  if (v.length < 10) return;
+  if (!validarCedula(v)) { this.className = 'bad'; m.className = 'msg err'; m.textContent = 'Cédula no válida'; return; }
+  cedOk = true; this.className = 'good'; m.className = 'msg ok'; m.textContent = 'Cédula válida ✔';
+  api('buscarCliente', v).then(function (c) {
+    if (!c) return;
+    $('nombre').value = c.nombre || ''; $('tel').value = c.telefono || ''; $('dir').value = c.direccion || '';
+    m.textContent = 'Cédula válida ✔ · cliente registrado, datos cargados';
+  }).catch(function () {});
+};
+
+/* ===== Fotos ===== */
+function previa(inp, img, set) {
+  inp.onchange = function () {
+    var f = inp.files[0]; if (!f) { set(null); img.style.display = 'none'; return; }
+    comprimir(f).then(function (d) { set(d); img.src = d; img.style.display = 'block'; }).catch(function (e) { toast(e.message, 1); });
+  };
+}
+previa($('foto'), $('prevFoto'), function (d) { FOTO = d; });
+var cPrev = document.createElement('img'); cPrev.className = 'prev'; $('cFoto').after(cPrev);
+previa($('cFoto'), cPrev, function (d) { CFOTO = d; });
+$('cQr').onchange = function () {
+  var f = this.files[0]; if (!f) { QR = null; return; }
+  comprimir(f).then(function (d) { QR = d; });
+};
+
+/* ===== Guardar venta ===== */
+$('btnGuardar').onclick = function () {
+  var b = this;
+  if (!cedOk) return toast('Ingrese una cédula válida', 1);
+  if ($('nombre').value.trim().length < 3) return toast('Ingrese el nombre del cliente', 1);
+  var q = parseInt($('cant').value, 10);
+  if (!(q >= 1)) return toast('Cantidad inválida', 1);
+  var pago = $('pago').value;
+  if (pago === 'Transferencia' && !FOTO) return toast('Tome la foto del comprobante', 1);
+  b.disabled = true; b.textContent = 'Guardando…';
+  api('registrarVenta', {
+    cedula: $('cedula').value, nombre: $('nombre').value, telefono: $('tel').value, direccion: $('dir').value,
+    cantidad: q, formaPago: pago, observacion: $('obs').value, comprobanteBase64: pago === 'Transferencia' ? FOTO : null
+  }).then(function (r) {
+    toast('Venta registrada · Total ' + money(r.total));
+    ['cedula', 'nombre', 'tel', 'dir', 'obs', 'foto'].forEach(function (i) { $(i).value = ''; });
+    $('cedula').className = ''; $('msgCedula').textContent = ''; $('cant').value = 1; $('pago').value = 'Efectivo';
+    $('boxTransf').style.display = 'none'; $('prevFoto').style.display = 'none'; FOTO = null; cedOk = false; calcular();
+  }).catch(function (e) { toast(e.message, 1); })
+    .then(function () { b.disabled = false; b.textContent = 'Registrar venta'; });
+};
+
+/* ===== Foto de cuenta ===== */
+$('btnCuenta').onclick = function () {
+  var b = this; if (!CFOTO) return toast('Tome o elija la foto', 1);
+  b.disabled = true;
+  api('registrarFotoCuenta', $('cDesc').value, CFOTO).then(function () {
+    toast('Foto guardada en el registro'); $('cDesc').value = ''; $('cFoto').value = ''; cPrev.style.display = 'none'; CFOTO = null;
+  }).catch(function (e) { toast(e.message, 1); }).then(function () { b.disabled = false; });
+};
+
+/* ===== Historial ===== */
+function cargarHist() {
+  api('ultimasVentas', 15).then(function (rows) {
+    $('tabla').innerHTML = '<tr><th>Fecha</th><th>Cliente</th><th>Cant.</th><th>Total</th><th>Pago</th></tr>' +
+      (rows.length ? rows.map(function (r) {
+        return '<tr><td>' + esc(r.fecha) + '</td><td>' + esc(r.cliente) + '</td><td>' + esc(r.cantidad) + '</td><td>' + money(r.total) +
+          '</td><td>' + (r.comprobante && /^https:/.test(r.comprobante) ? '<a target="_blank" rel="noopener" href="' + esc(r.comprobante) + '">' + esc(r.pago) + '</a>' : esc(r.pago)) + '</td></tr>';
+      }).join('') : '<tr><td colspan="5">Sin ventas aún</td></tr>');
+  }).catch(function (e) { toast(e.message, 1); });
+}
+$('btnRef').onclick = cargarHist;
+
+/* ===== Guardar config ===== */
+$('btnCfg').onclick = function () {
+  api('guardarConfig', $('pin').value, {
+    precioOficial: $('cPrecio').value, ivaPorcentaje: $('cIva').value, banco: $('cBanco').value, tipoCuenta: $('cTipo').value,
+    numeroCuenta: $('cNum').value, titularCuenta: $('cTit').value, qrBase64: QR
+  }).then(function (c) { aplicarConfig(c); $('pin').value = ''; toast('Configuración guardada'); })
+    .catch(function (e) { toast(e.message, 1); });
+};
+
+/* ===== Inicio ===== */
+$('modo').textContent = DEMO ? 'MODO DEMO' : 'En línea';
+api('getConfig').then(aplicarConfig).catch(function (e) { toast(e.message, 1); });
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Secretos y datos locales
+.env
+*.sqlite3
+backend/instance/
+# Herramientas
+.claude/
+.vscode/
+.idea/
