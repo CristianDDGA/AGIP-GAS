@@ -87,10 +87,12 @@
 - Control de versiones con Git y commits pequeños.
 
 ## 7. Hoja de ruta
-1. **Fase 1 – Prototipos y alcance** ← estamos aquí. Móvil: `prototipo/index.html`; web: `prototipo/admin-web.html`.
-2. Fase 2 – Esqueleto Flutter + reglas de negocio con pruebas.
-3. Fase 3 – App móvil sin internet: venta, hoja, impresión, historial propio.
-4. Fase 4 – Nube y envío de registros.
-5. Fase 5 – Web del administrador: registros, impresión, descarga, precio, vendedores.
-6. Fase 6 – APK firmado y prueba en un teléfono real.
-7. Más adelante – comprobantes y QR.
+1. **Prototipos y alcance:** hecho (`prototipo/`).
+2. **Backend Flask (MVC):** pasos 1 y 2 hechos; siguiente, autenticación. Detalle en `docs/03-arquitectura-backend.md`, sección 10.
+3. Panel web del administrador conectado a datos reales.
+4. Copia de comprobantes a Google Drive y despliegue (Render + Supabase).
+5. App móvil en Flutter, sin internet, con envío de registros.
+6. APK firmado y prueba en un teléfono real.
+7. Más adelante: pago con QR.
+
+Para retomar el trabajo ver `docs/00-reanudar-trabajo.md`.
