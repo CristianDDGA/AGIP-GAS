@@ -1,0 +1,62 @@
+"""Versiones en memoria de la base y de los repositorios. Permiten probar reglas y rutas sin Supabase."""
+from dataclasses import replace
+from datetime import datetime
+
+from models.modelos import Dispositivo, Usuario
+
+
+class FakeDb:
+    def __init__(self, disponible: bool = True):
+        self._disponible = disponible
+
+    def disponible(self) -> bool:
+        return self._disponible
+
+
+class FakeUsuarios:
+    def __init__(self):
+        self.filas: dict[int, Usuario] = {}
+        self._siguiente = 1
+
+    def buscar_por_nombre(self, nombre):
+        return next((u for u in self.filas.values() if u.usuario == nombre), None)
+
+    def buscar_por_id(self, usuario_id):
+        return self.filas.get(usuario_id)
+
+    def crear(self, usuario, nombre, rol, clave_hash):
+        nuevo = Usuario(self._siguiente, usuario, nombre, rol, clave_hash, True, 0, None)
+        self.filas[nuevo.id] = nuevo
+        self._siguiente += 1
+        return nuevo
+
+    def registrar_fallos(self, usuario_id, intentos, bloqueado_hasta):
+        self.filas[usuario_id] = replace(self.filas[usuario_id], intentos_fallidos=intentos,
+                                         bloqueado_hasta=bloqueado_hasta)
+
+    def desactivar(self, usuario_id):
+        self.filas[usuario_id] = replace(self.filas[usuario_id], activo=False)
+
+
+class FakeDispositivos:
+    def __init__(self):
+        self.filas: list[Dispositivo] = []
+
+    def crear(self, usuario_id, nombre, token_huella, expira_en):
+        nuevo = Dispositivo(len(self.filas) + 1, usuario_id, nombre, token_huella, expira_en, None)
+        self.filas.append(nuevo)
+        return nuevo
+
+    def buscar_por_huella(self, token_huella):
+        return next((d for d in self.filas if d.token_huella == token_huella), None)
+
+    def revocar(self, dispositivo_id, cuando: datetime):
+        self.filas = [replace(d, revocado_en=cuando) if d.id == dispositivo_id else d for d in self.filas]
+
+
+class FakeAuditoria:
+    def __init__(self):
+        self.registros: list[tuple] = []
+
+    def registrar(self, usuario_id, accion, detalle=""):
+        self.registros.append((usuario_id, accion, detalle))

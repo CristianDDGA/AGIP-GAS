@@ -1,4 +1,4 @@
-"""Punto de entrada para el servidor."""
-from app import crear_app
+"""Punto de entrada de producción: `gunicorn wsgi:app` (lo usa Render)."""
+from app import create_app
 
-app = crear_app()
+app = create_app()

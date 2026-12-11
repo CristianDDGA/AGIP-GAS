@@ -3,15 +3,15 @@
 Sistema para registrar la venta diaria de cilindros de gas y generar las hojas de registro para el SRI.
 
 - **App móvil** para vendedores (funciona sin internet) — *por construir, en Flutter*
-- **Panel web** para el administrador — *por construir*
-- **Backend** Flask (MVC) en Render, base de datos en Supabase, comprobantes en Google Drive
+- **Panel del administrador** — *por construir, en Flutter (en otro proyecto)*
+- **Backend** Flask (MVC), solo API JSON, en Render; base de datos en Supabase; comprobantes en Google Drive
 
 ## Estado
 | Parte | Estado |
 |---|---|
 | Análisis y diseño | `docs/` |
 | Prototipos navegables | `prototipo/` (abrir los `.html` en el navegador; datos de ejemplo) |
-| Backend | `backend/` — pasos 1 y 2 de 9: estructura MVC, modelos y migraciones |
+| Backend | `backend/` — pasos 1 a 3 de 9: estructura MVC, modelos, migraciones y autenticación |
 | Primer intento con Apps Script | `legacy-apps-script/` (descartado) |
 
 ## Documentos

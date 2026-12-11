@@ -7,17 +7,19 @@
 |---|---|
 | Análisis, diseño de interacción y arquitectura | Hechos (`docs/01`, `02`, `03`) |
 | Prototipos de la app móvil y del panel web | Hechos y aprobados (`prototipo/`) |
-| Backend Flask (MVC) | **Pasos 1 y 2 de 9**: estructura, configuración, modelos, migración inicial, 17 pruebas |
-| Autenticación y roles | **Siguiente: paso 3** |
-| Ventas y sincronización, precio/cuenta/vendedores, panel web real, Google Drive, despliegue, app Flutter | Pendientes (lista en `docs/03`, sección 10) |
+| Backend Flask (MVC) | **Pasos 1 a 3 de 9**: estructura, configuración, modelos, migraciones, autenticación, 42 pruebas |
+| Autenticación y roles | **Paso 3 hecho** (sesión de administrador y vendedor, bloqueo, límites, CORS, `crear-admin`; 39 pruebas) |
+| Ventas y sincronización | **Siguiente: paso 4** |
+| Precio/cuenta/vendedores, panel web real, Google Drive, despliegue, app Flutter | Pendientes (lista en `docs/03`, sección 10) |
 
 ## 2. Decisiones ya tomadas (no volver a discutirlas sin motivo)
 - **Negocio:** la app registra cédula + cantidad (1 a 4 tanques) + forma de pago. Sin nombres, dirección, IVA ni factura. Precio oficial parametrizado (hoy **USD 1.65**); lo cambia solo el administrador. Hojas de 20 filas; la venta 21 abre otra hoja. Las ventas no se editan ni se borran: se **anulan**.
 - **Cédula:** se valida solo por algoritmo; la existencia real se verifica a mano en el SRI.
-- **Roles:** Administrador (panel web) y Vendedor (app móvil). Sin sub-administradores.
+- **Roles:** Administrador (panel en Flutter) y Vendedor (app móvil en Flutter). Sin sub-administradores.
+- **Alcance del backend:** solo API JSON, sin HTML ni plantillas. Se prueba con Postman; el consumo lo hace Flutter.
 - **Pago por transferencia:** dentro de la pantalla de venta; foto del comprobante obligatoria; las fotos se guardan en el **Google Drive del administrador**. El QR queda para otra actualización.
 - **Sin internet:** el móvil guarda primero y envía después, por internet o por archivo exportado (USB/Bluetooth).
-- **Tecnología:** móvil en **Flutter** (APK); servidor y panel web en **Flask (MVC)**; **Render** (aplicación) + **Supabase** (PostgreSQL) en plan gratuito, aceptando sus límites (`docs/03`, sección 12).
+- **Tecnología:** móvil y panel en **Flutter** (APK); servidor en **Flask (MVC)**, solo API; **Render** (aplicación) + **Supabase** (PostgreSQL) en plan gratuito, aceptando sus límites (`docs/03`, sección 12).
 - **Seguridad:** HTTPS, token por teléfono revocable, **PIN de 6 dígitos**, contraseña de administrador de 10 o más caracteres, RLS activado en Supabase.
 - **Diseño visual:** marca VEPAGAS (rojo, amarillo, negro); panel del administrador con menú lateral oscuro.
 
@@ -44,9 +46,8 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python -m unittest
 ```
-Deben pasar 17 pruebas. Luego la base de desarrollo y el servidor:
+Deben pasar 42 pruebas. Luego la base de desarrollo y el servidor:
 ```powershell
-$env:APP_ENTORNO = "desarrollo"
 python -m flask --app wsgi db upgrade
 python -m flask --app wsgi run
 ```
@@ -58,8 +59,7 @@ y abrir http://127.0.0.1:5000/salud
 
 ## 5. Cuentas y secretos (no están en el repositorio)
 - **GitHub:** al primer `git push` se pedirá iniciar sesión de nuevo.
-- **Render y Supabase:** crear o volver a entrar a las cuentas. Las claves (contraseña de la base de datos, `SECRET_KEY`) se guardan en un **gestor de contraseñas** y se pegan en las variables de entorno de Render. Nunca en el repositorio ni en una conversación.
-- **Clave `SECRET_KEY` nueva:** `python -c "import secrets; print(secrets.token_hex(32))"`
+- **Render y Supabase:** crear o volver a entrar a las cuentas. Las claves (contraseña de la base de datos, `DATABASE_URL`) se guardan en un **gestor de contraseñas** y se pegan en las variables de entorno de Render. Nunca en el repositorio ni en una conversación.
 - **Google Drive:** la autorización del paso 7 se hace desde la cuenta del administrador.
 
 ## 6. Qué se pierde al formatear

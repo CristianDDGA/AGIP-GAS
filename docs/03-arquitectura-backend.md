@@ -1,6 +1,8 @@
 # Arquitectura del backend – VEPAGAS
 
-Estado: **aprobada**. Se construye paso a paso (sección 10); pasos 1 y 2 completados.
+Estado: **aprobada**. Se construye paso a paso (sección 10); pasos 1, 2 y 3 completados.
+
+**Cambio de alcance:** el backend es solo API JSON. No tiene páginas HTML. Las interfaces del vendedor y del administrador se construyen en **Flutter**, en un proyecto aparte (ver sección 11, decisión 1).
 
 ## 1. Principios
 - Proyecto pequeño: un solo servicio, pocas piezas y cada una con un motivo.
@@ -25,16 +27,16 @@ Propuesta: **Render** (aplicación) y **Supabase** (base de datos); ver sección
 ```mermaid
 flowchart LR
   subgraph Cliente
-    M["App móvil (vendedor)<br/>base local + cola de envío"]
-    W["Navegador (administrador)"]
+    M["App Flutter (vendedor)<br/>base local + cola de envío"]
+    W["App o web Flutter (administrador)"]
   end
   subgraph PaaS
-    F["Aplicación Flask (MVC)"]
+    F["API Flask (MVC, solo JSON)"]
     DB[("Base de datos")]
   end
   G["Google Drive (SaaS)"]
   M -- "HTTPS · API JSON" --> F
-  W -- "HTTPS · páginas web" --> F
+  W -- "HTTPS · API JSON" --> F
   F --> DB
   F -- "API de Drive" --> G
   M -. "archivo por USB/Bluetooth" .-> W
@@ -54,7 +56,7 @@ flowchart LR
 | Capa | Responsabilidad | No debe |
 |---|---|---|
 | **Modelo** | Entidades y acceso a la base de datos | Conocer peticiones HTTP |
-| **Vista** | Plantillas de la web y formato JSON de la API | Tomar decisiones de negocio |
+| **Vista** | Formato JSON de la API (no hay HTML: la interfaz es Flutter) | Tomar decisiones de negocio |
 | **Controlador** | Recibir la petición, comprobar permisos y delegar | Contener reglas ni consultas |
 | Servicios (apoyo) | Reglas de negocio: venta, precio, sincronización | Depender de Flask |
 
@@ -65,7 +67,7 @@ backend/
   app/
     controllers/   auth, ventas, precio, vendedores, cuenta
     models/        usuario, venta, precio, cuenta, comprobante
-    views/         templates/ (web) · serializers (JSON)
+    views/         serializers (JSON) y errores
     services/      reglas de negocio
     security/      sesiones, claves, permisos
     integrations/  Google Drive
@@ -95,13 +97,15 @@ Código limpio: nombres en español del negocio, funciones cortas, sin valores s
 Implementado en `backend/app/models` con la migración `0001`. Las reglas (1–4 tanques, 20 filas, total = precio × cantidad, fila única) también las hace cumplir la base de datos.
 
 ## 7. Autenticación y autorización
-| | Administrador (web) | Vendedor (móvil) |
+| | Administrador (Flutter) | Vendedor (Flutter, móvil) |
 |---|---|---|
 | Credencial | Usuario + contraseña (mín. 10) | Usuario + PIN la primera vez, con internet |
-| Después | Cookie de sesión `HttpOnly`, `Secure`, `SameSite` | Token propio del teléfono, revocable |
-| Vigencia | Horas; cierra por inactividad | Larga; se revoca al desactivar al vendedor o perder el teléfono |
+| Después | Token propio del dispositivo, en `Authorization: Bearer`, revocable | Token propio del teléfono, revocable |
+| Vigencia | 8 horas (propuesta, paso 3) | Larga; se revoca al desactivar al vendedor o perder el teléfono |
 | Sin internet | No aplica | Desbloqueo local con PIN; token en el almacén seguro de Android |
-| Extra | Protección CSRF; segundo factor (código temporal) recomendado | Bloqueo tras 5 intentos |
+| Extra | Segundo factor (código temporal) recomendado, pendiente | Bloqueo tras 5 intentos |
+
+Detalle del paso 3: `docs/04-diseno-paso-3-autenticacion.md`. Sin cookies ni CSRF: la API no usa sesiones de navegador.
 
 - Contraseñas y PIN: solo se guarda su resumen con sal (scrypt).
 - Autorización por **roles** (Administrador, Vendedor), comprobada en el servidor en cada petición.
@@ -117,7 +121,7 @@ Implementado en `backend/app/models` con la migración `0001`. Las reglas (1–4
 | Teléfono perdido | Revocar su token; datos locales cifrados |
 | Alterar precio o total | El servidor valida contra el historial y recalcula |
 | Alterar el archivo sin internet | Firmado y cifrado con una clave propia de cada teléfono |
-| Inyección de SQL o de código en la web | Consultas parametrizadas; plantillas con escape automático |
+| Inyección de SQL o de código | Consultas parametrizadas; entradas validadas antes de llegar a la base |
 | Archivos maliciosos | Solo imágenes JPEG, con tamaño máximo |
 | Fuga de secretos | Variables de entorno; nada de claves en el código ni en el APK |
 | Acceso excesivo a Drive | Permiso limitado a los archivos creados por la app (`drive.file`) |
@@ -136,7 +140,7 @@ Principios: mínimo privilegio, defensa en capas, denegar por defecto y no confi
 | Abuso | Límite de intentos de inicio de sesión y de peticiones por usuario e IP |
 | Entradas | Validación estricta de tipos, rangos y tamaño; máximo de ventas por lote; solo JPEG |
 | Repeticiones | Identificador único por venta (idempotencia) |
-| Origen web | Sin CORS abierto; la web se sirve desde el mismo dominio, con CSRF |
+| Origen web | Sin CORS abierto; si el panel Flutter web llama desde otro dominio, lista blanca de orígenes por variable de entorno (decisión 5 del paso 3) |
 | Errores y registros | Mensajes genéricos hacia fuera; los registros no guardan cédulas, claves ni tokens |
 | Secretos | Variables de entorno del proveedor |
 | Base de datos en Supabase | Solo Flask se conecta. Desactivar la API automática de datos o activar RLS en todas las tablas; ninguna clave de Supabase dentro del APK |
@@ -164,18 +168,20 @@ La API lleva versión (`/api/v1`) para no romper teléfonos que no se hayan actu
 | 4 | `POST /api/v1/ventas` | Ventas y anulaciones en lote |
 | 5 | `PUT /api/v1/ventas/{id}/comprobante` | Foto del comprobante |
 
-**Rutas web del administrador (21)**
-| Módulo | Método y ruta |
+**Rutas del administrador (18, API JSON, prefijo `/api/v1/admin`)**
+Son las funciones que antes eran páginas web. Ahora devuelven JSON y la interfaz la pinta Flutter. Los nombres exactos se fijan en cada paso.
+| Módulo | Método y ruta (propuesta) |
 |---|---|
-| Sesión (3) | `GET /entrar` · `POST /entrar` · `POST /salir` |
 | Registros (4) | `GET /registros` · `GET /registros/imprimir` · `GET /registros/csv` · `GET /comprobantes/{id}` |
 | Importar (2) | `GET /importar` · `POST /importar` |
 | Precio (2) | `GET /precio` · `POST /precio` |
 | Cuenta (2) | `GET /cuenta` · `POST /cuenta` |
-| Vendedores (7) | `GET /vendedores` · `GET /vendedores/nuevo` · `POST /vendedores` · `GET /vendedores/{id}/editar` · `POST /vendedores/{id}` · `POST /vendedores/{id}/estado` · `POST /vendedores/{id}/revocar` |
+| Vendedores (7) | `GET /vendedores` · `POST /vendedores` · `GET /vendedores/{id}` · `PUT /vendedores/{id}` · `POST /vendedores/{id}/estado` · `POST /vendedores/{id}/revocar` · `GET /vendedores/nuevo` (plantilla de alta, si Flutter la necesita) |
 | Sin internet (1) | `GET /actualizacion` |
 
-**Monitoreo (1):** `GET /salud`. **Total: 27.**
+La sesión del administrador usa las rutas 1 y 2 de la API móvil (`/api/v1/sesion`), porque ambos roles entran igual.
+
+**Monitoreo (1):** `GET /salud`. **Total: 24** (5 + 18 + 1).
 
 ## 10. Orden de construcción (tras aprobar)
 1. Estructura MVC, configuración y pruebas.
@@ -183,13 +189,13 @@ La API lleva versión (`/api/v1`) para no romper teléfonos que no se hayan actu
 3. Autenticación y roles.
 4. Ventas y sincronización.
 5. Precio, cuenta y vendedores.
-6. Web del administrador.
+6. Funciones del administrador en la API (la interfaz va en Flutter).
 7. Google Drive.
 8. Despliegue en PaaS.
 9. App móvil.
 
 ## 11. Decisiones por confirmar
-1. **Decidido:** móvil en Flutter; Flask como servidor y web del administrador.
+1. **Decidido:** Flutter para todas las interfaces (app del vendedor y panel del administrador); Flask solo como API JSON.
 2. **Decidido:** Render + Supabase en plan gratuito, aceptando los límites de la sección 12. Pendiente definir la copia de seguridad periódica.
 3. **Decidido:** PIN de 6 dígitos para vendedores.
 4. **Segundo factor** para el administrador.
