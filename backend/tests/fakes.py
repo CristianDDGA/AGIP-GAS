@@ -1,8 +1,10 @@
-"""Versiones en memoria de la base y de los repositorios. Permiten probar reglas y rutas sin Supabase."""
+"""Dobles de prueba: versiones en memoria de los servicios de tabla. Permiten probar reglas y rutas sin Supabase."""
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
 
-from models.modelos import Dispositivo, Usuario
+from models.dispositivo import Dispositivo
+from models.usuario import Usuario
 
 
 class FakeDb:
@@ -60,3 +62,26 @@ class FakeAuditoria:
 
     def registrar(self, usuario_id, accion, detalle=""):
         self.registros.append((usuario_id, accion, detalle))
+
+
+class CursorFalso:
+    """Devuelve filas preparadas y guarda el SQL que recibió, para comprobar las consultas."""
+
+    def __init__(self, filas):
+        self._filas = list(filas)
+        self.consultas: list[tuple[str, tuple]] = []
+
+    def execute(self, sql, params=()):
+        self.consultas.append((sql, tuple(params)))
+
+    def fetchone(self):
+        return self._filas.pop(0) if self._filas else None
+
+
+class BaseDatosFalsa:
+    def __init__(self, filas=None):
+        self.cursor = CursorFalso(filas or [])
+
+    @contextmanager
+    def transaccion(self):
+        yield self.cursor

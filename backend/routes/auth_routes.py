@@ -1,4 +1,4 @@
-"""Sesiones de administrador y vendedor: POST inicia, DELETE cierra. Las rutas solo leen y delegan."""
+"""Rutas de sesión (administrador y vendedor): POST inicia, DELETE cierra. Solo leen la petición y delegan."""
 from flask import Blueprint, current_app, g, jsonify, request
 
 from utils.autenticacion import token_requerido
@@ -20,12 +20,12 @@ def iniciar():
     clave = texto_requerido(datos, "clave")
     dispositivo = nombre_dispositivo_valido(str(datos.get("dispositivo") or ""))
 
-    token, usuario = current_app.extensions["sesion_service"].iniciar(nombre, clave, dispositivo)
+    token, usuario = current_app.extensions["auth_service"].iniciar(nombre, clave, dispositivo)
     return jsonify({"token": token, "rol": usuario.rol, "nombre": usuario.nombre})
 
 
 @bp.delete("")
 @token_requerido
 def cerrar():
-    current_app.extensions["sesion_service"].cerrar(g.dispositivo)
+    current_app.extensions["auth_service"].cerrar(g.dispositivo)
     return jsonify({"estado": "cerrada"})
