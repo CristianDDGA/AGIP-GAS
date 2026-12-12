@@ -30,3 +30,10 @@ def no_autenticado(mensaje: str = "Sesión no válida") -> ErrorNegocio:
 
 def sin_permiso() -> ErrorNegocio:
     return ErrorNegocio("sin_permiso", "No tienes permiso para esta acción", 403)
+
+
+class ValidationError(ErrorNegocio):
+    """Dato que no cumple una regla del negocio (400). Se usa en la lógica de ventas."""
+
+    def __init__(self, mensaje: str):
+        super().__init__("datos_invalidos", mensaje, 400)

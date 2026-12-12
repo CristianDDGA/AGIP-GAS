@@ -47,8 +47,28 @@ Abre http://127.0.0.1:5000/api/salud
 | `GET /api/salud` | Público | Estado y si la base responde |
 | `POST /api/sesion` | Administrador y vendedor | Inicia sesión; devuelve `token` |
 | `DELETE /api/sesion` | Con token | Cierra esa sesión |
+| `GET /api/precio` | Con token | Precio vigente |
+| `POST /api/precio` | Administrador | Agrega un precio nuevo (no edita el anterior) |
+| `GET /api/cuenta` | Con token | Cuenta para transferencias |
+| `POST /api/cuenta` | Administrador | Agrega una cuenta nueva (no edita la anterior) |
+| `POST /api/ventas` | Vendedor | Envía un lote de hasta 50 ventas; responde el resultado de cada una |
+| `POST /api/ventas/<id>/anulacion` | Vendedor (propias) o administrador | Anula una venta; no la borra |
 
 Token: `Authorization: Bearer <token>`. Errores: `{"error": "código", "mensaje": "texto"}`.
+
+## Ventas: reglas y concurrencia
+- **Máximo 4 tanques por cédula y día**, sumando todas las compras del día. Se comprueba en la misma sentencia que suma.
+- **Reenviar una venta no la duplica**: cada venta tiene un UUID que genera el teléfono.
+- **Una fila de hoja solo la ocupa una cédula** (restricción `UNIQUE` en la base).
+- **Anular dos veces no descuenta dos veces**.
+- **Cada venta se guarda en una sola transacción.** En un lote, una venta rechazada no impide guardar las demás.
+- **Precio**: si el precio que envía el teléfono no coincide con el historial, la venta se guarda con `requiere_revision`.
+- **Transferencias**: exigen el SHA-256 de la foto del comprobante.
+
+Prueba de concurrencia contra la base real (crea datos de prueba y los borra):
+```powershell
+.\.venv\Scripts\python.exe scripts\prueba_concurrencia.py
+```
 
 ## Reglas que ya cumple
 - Sin `DATABASE_URL` el servicio no arranca.

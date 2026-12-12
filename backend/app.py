@@ -12,30 +12,44 @@ from flask_cors import CORS
 from config import Settings
 from database import Database
 from routes.auth_routes import bp as auth_bp
+from routes.cuenta_routes import bp as cuenta_bp
 from routes.health_routes import bp as health_bp
+from routes.precio_routes import bp as precio_bp
+from routes.ventas_routes import bp as ventas_bp
 from services.auditoria_service import AuditoriaService
 from services.auth_service import AuthService
+from services.cuenta_service import CuentaService
 from services.dispositivo_service import DispositivoService
+from services.precio_service import PrecioService
 from services.usuario_service import UsuarioService
+from services.venta_service import VentaService
 from utils.limitador import Limitador
 from utils.limites import PETICIONES_INICIO_POR_MINUTO
 from utils.manejador_errores import registrar_manejadores
 
 API_PREFIX = "/api"
-MAX_BYTES_CUERPO = 64 * 1024  # los cuerpos reales pesan menos de 1 KB
+MAX_BYTES_CUERPO = 256 * 1024  # un lote de 50 ventas pesa unos pocos KB; lo demás es abuso
 
 
-def create_app(settings: Settings | None = None, db=None, auth_service=None) -> Flask:
+def create_app(settings: Settings | None = None, db=None, servicios: dict | None = None) -> Flask:
     """Ensambla las piezas. Las pruebas pasan una base falsa (`db`) y servicios en memoria."""
     settings = settings or Settings.from_env()
     db = db or Database(settings.database_url)
-    if auth_service is None:
-        auth_service = AuthService(UsuarioService(db), DispositivoService(db), AuditoriaService(db))
+    auditoria = AuditoriaService(db)
+    precios = PrecioService(db)
+    cuentas = CuentaService(db)
+    por_defecto = {
+        "auth_service": AuthService(UsuarioService(db), DispositivoService(db), auditoria),
+        "precio_service": precios,
+        "cuenta_service": cuentas,
+        "venta_service": VentaService(db, precios, cuentas, auditoria),
+    }
+    servicios = {**por_defecto, **(servicios or {})}
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BYTES_CUERPO
     app.extensions["db"] = db
-    app.extensions["auth_service"] = auth_service
+    app.extensions.update(servicios)
     app.extensions["limitador_inicio"] = Limitador(PETICIONES_INICIO_POR_MINUTO, 60)
 
     CORS(app, resources={rf"{API_PREFIX}/*": {"origins": list(settings.cors_origins)}})
@@ -50,6 +64,9 @@ def create_app(settings: Settings | None = None, db=None, auth_service=None) -> 
 
     app.register_blueprint(health_bp, url_prefix=f"{API_PREFIX}/salud")
     app.register_blueprint(auth_bp, url_prefix=f"{API_PREFIX}/sesion")
+    app.register_blueprint(precio_bp, url_prefix=f"{API_PREFIX}/precio")
+    app.register_blueprint(cuenta_bp, url_prefix=f"{API_PREFIX}/cuenta")
+    app.register_blueprint(ventas_bp, url_prefix=f"{API_PREFIX}/ventas")
     return app
 
 
