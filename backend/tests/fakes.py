@@ -32,9 +32,18 @@ class FakeUsuarios:
         self._siguiente += 1
         return nuevo
 
-    def registrar_fallos(self, usuario_id, intentos, bloqueado_hasta):
-        self.filas[usuario_id] = replace(self.filas[usuario_id], intentos_fallidos=intentos,
-                                         bloqueado_hasta=bloqueado_hasta)
+    def registrar_fallo(self, usuario_id, bloqueo_hasta):
+        from utils.limites import FALLOS_PARA_BLOQUEO
+
+        u = self.filas[usuario_id]
+        if u.intentos_fallidos + 1 >= FALLOS_PARA_BLOQUEO:
+            self.filas[usuario_id] = replace(u, intentos_fallidos=0, bloqueado_hasta=bloqueo_hasta)
+            return True
+        self.filas[usuario_id] = replace(u, intentos_fallidos=u.intentos_fallidos + 1, bloqueado_hasta=None)
+        return False
+
+    def limpiar_fallos(self, usuario_id):
+        self.filas[usuario_id] = replace(self.filas[usuario_id], intentos_fallidos=0, bloqueado_hasta=None)
 
     def desactivar(self, usuario_id):
         self.filas[usuario_id] = replace(self.filas[usuario_id], activo=False)
