@@ -1,35 +1,57 @@
-# Backend VEPAGAS (Flask, MVC)
+# Backend AGIP-GAS (Flask, solo API JSON)
 
-Arquitectura: `../docs/03-arquitectura-backend.md`
+Las interfaces (vendedor y administrador) están en Flutter, en otro proyecto. Este backend solo responde JSON.
 
-| Carpeta | Responsabilidad |
+## Estructura
+| Carpeta / archivo | Responsabilidad |
 |---|---|
-| `app/controllers` | Reciben peticiones y delegan |
-| `app/models` | Entidades y acceso a datos |
-| `app/views` | Plantillas y formato JSON |
-| `app/services` | Reglas de negocio |
-| `app/security` | Sesiones, claves, permisos y cabeceras |
-| `app/integrations` | Google Drive |
+| `app.py` | `create_app()`: ensambla todo |
+| `config.py` | Lee `DATABASE_URL` y `CORS_ORIGINS` desde `.env` o el panel de Render |
+| `database.py` | Pool de conexiones a Supabase, tiempos máximos y `python database.py` para aplicar el esquema |
+| `database/schema.sql` | Tablas: `usuarios`, `dispositivos` (sesiones), `auditoria` |
+| `repositorios.py` | **Único lugar con SQL**, con parámetros `%s` |
+| `models/` | Dataclasses que representan las filas |
+| `services/` | Reglas de negocio (sesión, bloqueo, roles). Sin Flask ni SQL |
+| `routes/` | Rutas `/api/...`: leen la petición y delegan |
+| `utils/` | Validaciones, errores JSON, decoradores de acceso, seguridad, límite de peticiones |
+| `crear_admin.py` | Crea el primer administrador (pide la clave por teclado) |
+| `tests/` | Pruebas sin base de datos (repositorios en memoria) |
 
-## Ejecutar en tu computadora (PowerShell, dentro de `backend`)
-```powershell
-flask --app "app:crear_app('desarrollo')" run
-```
-Luego abre http://127.0.0.1:5000/salud
+Flujo: `routes → services → repositorios → database → Supabase`.
 
-## Base de datos
-Primera vez (en desarrollo usa SQLite en `instance/`):
+## Puesta en marcha (PowerShell, dentro de `AGIP-GAS\backend`)
+Todos los comandos usan el Python del entorno `.venv`, no el del sistema. Así no hay errores de «No module named».
 ```powershell
-$env:APP_ENTORNO = "desarrollo"
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
+Pon tu `DATABASE_URL` en `.env` (ya está hecho si seguiste los pasos de Supabase). Después:
 ```powershell
-python -m flask --app wsgi db upgrade
+.\.venv\Scripts\python.exe database.py
+.\.venv\Scripts\python.exe crear_admin.py --usuario admin
+.\.venv\Scripts\python.exe app.py
 ```
-Tras cambiar un modelo: `python -m flask --app wsgi db migrate -m "descripción"`, revisar el archivo generado y aplicar con `db upgrade`. Una tabla nueva debe activar RLS en su migración.
+Abre http://127.0.0.1:5000/api/salud
 
 ## Pruebas
 ```powershell
-python -m unittest -v
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Estado: paso 2 (modelos y migraciones). Aún no hay autenticación ni lógica de negocio.
+## Endpoints actuales
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /api/salud` | Público | Estado y si la base responde |
+| `POST /api/sesion` | Administrador y vendedor | Inicia sesión; devuelve `token` |
+| `DELETE /api/sesion` | Con token | Cierra esa sesión |
+
+Token: `Authorization: Bearer <token>`. Errores: `{"error": "código", "mensaje": "texto"}`.
+
+## Reglas que ya cumple
+- Sin `DATABASE_URL` el servicio no arranca.
+- Sin base disponible responde `503` con `Retry-After: 5`, sin dejar la petición colgada.
+- 5 claves incorrectas bloquean la cuenta 15 minutos; 10 inicios por minuto y por IP.
+- Administrador: sesión de 8 horas. Vendedor: sin caducidad por tiempo, solo revocación.
+- Las claves y tokens nunca se guardan en claro (scrypt y SHA-256).
+- Las tablas tienen RLS activo en Supabase.

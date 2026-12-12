@@ -1,0 +1,19 @@
+# Despliegue de la API en Render. Los valores `sync: false` se escriben en el panel de Render, no aquí.
+services:
+  - type: web
+    name: agip-gas-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # 1 proceso con 4 hilos: el pool de la base usa como máximo 5 conexiones (Supabase gratis permite 15)
+    startCommand: gunicorn wsgi:app --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/salud
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
