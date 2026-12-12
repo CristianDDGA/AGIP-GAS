@@ -2,22 +2,24 @@
 
 Las interfaces (vendedor y administrador) están en Flutter, en otro proyecto. Este backend solo responde JSON.
 
-## Estructura
+## Estructura (igual que kuntur-ec)
 | Carpeta / archivo | Responsabilidad |
 |---|---|
 | `app.py` | `create_app()`: ensambla todo |
 | `config.py` | Lee `DATABASE_URL` y `CORS_ORIGINS` desde `.env` o el panel de Render |
 | `database.py` | Pool de conexiones a Supabase, tiempos máximos y `python database.py` para aplicar el esquema |
 | `database/schema.sql` | Tablas: `usuarios`, `dispositivos` (sesiones), `auditoria` |
-| `repositorios.py` | **Único lugar con SQL**, con parámetros `%s` |
-| `models/` | Dataclasses que representan las filas |
-| `services/` | Reglas de negocio (sesión, bloqueo, roles). Sin Flask ni SQL |
-| `routes/` | Rutas `/api/...`: leen la petición y delegan |
+| `models/` | Un archivo por tabla: solo describen los datos, sin consultas |
+| `services/` | **Aquí van las consultas SQL** (un servicio por tabla) y las reglas de negocio |
+| `routes/` | Rutas `/api/...`: leen la petición, llaman al servicio y responden JSON |
 | `utils/` | Validaciones, errores JSON, decoradores de acceso, seguridad, límite de peticiones |
 | `crear_admin.py` | Crea el primer administrador (pide la clave por teclado) |
-| `tests/` | Pruebas sin base de datos (repositorios en memoria) |
+| `tests/` | Pruebas sin base de datos (servicios falsos y base falsa) |
 
-Flujo: `routes → services → repositorios → database → Supabase`.
+Flujo: `routes → services → database → Supabase`.
+
+- `services/usuario_service.py`, `dispositivo_service.py`, `auditoria_service.py`: consultas de cada tabla.
+- `services/auth_service.py`: reglas de inicio de sesión (bloqueo, tokens, administradores). Usa los servicios de tabla.
 
 ## Puesta en marcha (PowerShell, dentro de `AGIP-GAS\backend`)
 Todos los comandos usan el Python del entorno `.venv`, no el del sistema. Así no hay errores de «No module named».

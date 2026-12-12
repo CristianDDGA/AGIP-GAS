@@ -1,6 +1,6 @@
 """Conexión a Supabase (PostgreSQL) con un pool pequeño y tiempos máximos.
 
-Uso desde los repositorios:
+Uso desde los servicios (services/):
 
     with db.transaccion() as cur:
         cur.execute("SELECT * FROM usuarios WHERE usuario = %s", (nombre,))

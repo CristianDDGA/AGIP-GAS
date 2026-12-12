@@ -1,10 +1,14 @@
-"""Reglas de sesión: inicio, bloqueo tras fallos, tokens y cierre. Sin Flask ni SQL."""
+"""Reglas de inicio de sesión: bloqueo tras fallos, tokens, cierre y alta de administradores.
+
+No hace consultas por sí mismo: usa los servicios de cada tabla (usuarios, dispositivos, auditoria).
+"""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 
-from models.modelos import Dispositivo, Usuario
+from models.dispositivo import Dispositivo
+from models.usuario import Usuario
 from utils.excepciones import ErrorNegocio, no_autenticado
 from utils.limites import FALLOS_PARA_BLOQUEO, HORAS_SESION_ADMIN, MINUTOS_DE_BLOQUEO
 from utils.seguridad import RESUMEN_FALSO, generar_token, hash_clave, huella_token, verificar_clave
@@ -15,9 +19,7 @@ def _ahora_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class SesionService:
-    """Recibe los repositorios por constructor: las pruebas les pasan versiones en memoria."""
-
+class AuthService:
     def __init__(self, usuarios, dispositivos, auditoria, ahora: Callable[[], datetime] = _ahora_utc):
         self._usuarios = usuarios
         self._dispositivos = dispositivos
