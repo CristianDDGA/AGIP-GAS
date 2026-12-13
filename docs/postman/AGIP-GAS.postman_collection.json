@@ -394,7 +394,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": \"{{hoja}}\",\n      \"fila\": 1\n    },\n    {\n      \"id\": \"{{id_transferencia}}\",\n      \"cedula\": \"{{cedula_b}}\",\n      \"cantidad\": 1,\n      \"forma_pago\": \"Transferencia\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": \"{{hoja}}\",\n      \"fila\": 2,\n      \"sha256\": \"{{sha256_foto}}\"\n    }\n  ]\n}",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 1\n    },\n    {\n      \"id\": \"{{id_transferencia}}\",\n      \"cedula\": \"{{cedula_b}}\",\n      \"cantidad\": 1,\n      \"forma_pago\": \"Transferencia\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 2,\n      \"sha256\": \"{{sha256_foto}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -566,7 +566,7 @@
             "description": "Esa cédula ya tiene 2 tanques hoy; con 3 más pasa de 4.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_exceso}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 3,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": \"{{hoja}}\",\n      \"fila\": 3\n    }\n  ]\n}",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_exceso}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 3,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 3\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -623,7 +623,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": \"{{hoja}}\",\n      \"fila\": 1\n    }\n  ]\n}",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 1\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
