@@ -36,6 +36,9 @@ FORMAS_DE_PAGO = ("Efectivo", "Transferencia")
 TIPOS_DE_CUENTA = ("Ahorros", "Corriente")
 ROLES = ("admin", "vendedor")
 MAX_PROFUNDIDAD_JSON = 4
+BYTES_FOTO_MAX = 2 * 1024 * 1024  # foto del comprobante (JPEG)
 
 # --- numéricos ---
 MAX_ID = 10**18 - 1             # BIGINT
+
+LARGO_PIN = 6                    # PIN del vendedor (6 dígitos)

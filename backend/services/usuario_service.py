@@ -53,3 +53,12 @@ class UsuarioService:
         with self._db.transaccion() as cur:
             cur.execute("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s",
                         (usuario_id,))
+
+    def listar_vendedores(self) -> list[Usuario]:
+        with self._db.transaccion() as cur:
+            cur.execute("SELECT * FROM usuarios WHERE rol = 'vendedor' ORDER BY usuario")
+            return [Usuario.from_row(fila) for fila in cur.fetchall()]
+
+    def cambiar_activo(self, usuario_id: int, activo: bool) -> None:
+        with self._db.transaccion() as cur:
+            cur.execute("UPDATE usuarios SET activo = %s WHERE id = %s", (activo, usuario_id))

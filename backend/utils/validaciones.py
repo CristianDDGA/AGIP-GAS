@@ -164,3 +164,21 @@ def revisar_json(valor: Any, campo: str = "cuerpo", nivel: int = 0) -> None:
     elif isinstance(valor, list):
         for contenido in valor:
             revisar_json(contenido, campo, nivel + 1)
+
+_LETRAS_NOMBRE = re.compile(r"[^\W\d_]+(?:[ .'’-]+[^\W\d_]+)*")
+
+
+def nombre_persona(datos: dict, campo: str = "nombre") -> str:
+    """Nombre de persona: letras (con tildes y ñ), espacios, apóstrofes, puntos y guiones. Mín. 2 letras."""
+    valor = texto_obligatorio(datos, campo, L.LARGO_NOMBRE, minimo=2)
+    if not _LETRAS_NOMBRE.fullmatch(valor) or sum(c.isalpha() for c in valor) < 2:
+        raise datos_invalidos(f"El campo «{campo}» solo admite letras, espacios, apóstrofes, puntos y guiones.")
+    return valor
+
+
+def pin_valido(datos: dict, campo: str = "pin") -> str:
+    """PIN del vendedor: exactamente 6 dígitos."""
+    valor = datos.get(campo)
+    if not isinstance(valor, str) or not re.fullmatch(rf"[0-9]{{{L.LARGO_PIN}}}", valor):
+        raise datos_invalidos(f"El PIN debe tener exactamente {L.LARGO_PIN} dígitos.")
+    return valor

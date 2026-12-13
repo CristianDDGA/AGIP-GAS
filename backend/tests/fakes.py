@@ -42,6 +42,12 @@ class FakeUsuarios:
         self.filas[usuario_id] = replace(u, intentos_fallidos=u.intentos_fallidos + 1, bloqueado_hasta=None)
         return False
 
+    def listar_vendedores(self):
+        return sorted((u for u in self.filas.values() if u.rol == "vendedor"), key=lambda u: u.usuario)
+
+    def cambiar_activo(self, usuario_id, activo):
+        self.filas[usuario_id] = replace(self.filas[usuario_id], activo=activo)
+
     def limpiar_fallos(self, usuario_id):
         self.filas[usuario_id] = replace(self.filas[usuario_id], intentos_fallidos=0, bloqueado_hasta=None)
 
@@ -60,6 +66,14 @@ class FakeDispositivos:
 
     def buscar_por_huella(self, token_huella):
         return next((d for d in self.filas if d.token_huella == token_huella), None)
+
+    def revocar_de_usuario(self, usuario_id, cuando):
+        n = 0
+        for i, d in enumerate(self.filas):
+            if d.usuario_id == usuario_id and d.revocado_en is None:
+                self.filas[i] = replace(d, revocado_en=cuando)
+                n += 1
+        return n
 
     def revocar(self, dispositivo_id, cuando: datetime):
         self.filas = [replace(d, revocado_en=cuando) if d.id == dispositivo_id else d for d in self.filas]

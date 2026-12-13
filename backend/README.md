@@ -47,12 +47,20 @@ Abre http://127.0.0.1:5000/api/salud
 | `GET /api/salud` | Público | Estado y si la base responde |
 | `POST /api/sesion` | Administrador y vendedor | Inicia sesión; devuelve `token` |
 | `DELETE /api/sesion` | Con token | Cierra esa sesión |
+| `GET /api/configuracion` | Con token | Precio, cuenta y hora del servidor (para el teléfono) |
 | `GET /api/precio` | Con token | Precio vigente |
 | `POST /api/precio` | Administrador | Agrega un precio nuevo (no edita el anterior) |
 | `GET /api/cuenta` | Con token | Cuenta para transferencias |
 | `POST /api/cuenta` | Administrador | Agrega una cuenta nueva (no edita la anterior) |
 | `POST /api/ventas` | Vendedor | Envía un lote de hasta 50 ventas; responde el resultado de cada una |
+| `GET /api/ventas?desde=&hasta=&vendedor_id=&limite=` | Con token | Ventas de un rango (el vendedor solo ve las suyas) |
+| `PUT /api/ventas/<id>/comprobante` | Vendedor (propia) o administrador | Sube la foto JPEG de una transferencia (se guarda pendiente de Drive) |
 | `POST /api/ventas/<id>/anulacion` | Vendedor (propias) o administrador | Anula una venta; no la borra |
+| `GET /api/vendedores` | Administrador | Lista de vendedores |
+| `POST /api/vendedores` | Administrador | Crea un vendedor con PIN de 6 dígitos |
+| `POST /api/vendedores/<id>/estado` | Administrador | Activa o desactiva; al desactivar, corta sus teléfonos |
+| `POST /api/vendedores/<id>/revocar` | Administrador | Revoca todos los teléfonos del vendedor |
+| `GET /api/reportes/ventas.csv?desde=&hasta=` | Administrador | Ventas en CSV para Excel (máximo 5000 filas) |
 
 Token: `Authorization: Bearer <token>`. Errores: `{"error": "código", "mensaje": "texto"}`.
 

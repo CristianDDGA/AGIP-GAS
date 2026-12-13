@@ -117,3 +117,6 @@ ALTER TABLE cuentas_bancarias  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE registros_diarios  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ventas             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE comprobantes       ENABLE ROW LEVEL SECURITY;
+
+-- La foto se guarda en la base hasta que Google Drive confirme la copia (después se vacía).
+ALTER TABLE comprobantes ADD COLUMN IF NOT EXISTS contenido BYTEA;

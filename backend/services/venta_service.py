@@ -12,6 +12,7 @@ Reglas y cómo se protegen (todo en la base de datos, no en Python):
 """
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 
 from psycopg.errors import UniqueViolation
@@ -19,7 +20,7 @@ from psycopg.errors import UniqueViolation
 from models.usuario import Usuario
 from utils import limites as L
 from utils import validaciones as v
-from utils.excepciones import ErrorNegocio, ValidationError
+from utils.excepciones import ErrorNegocio, ValidationError, datos_invalidos
 from utils.reloj import hoy_ecuador
 
 DIAS_HACIA_ATRAS = 7  # una venta del teléfono puede llegar con hasta una semana de retraso (sin internet)
@@ -103,6 +104,55 @@ class VentaService:
              venta["precio_centavos"], venta["precio_centavos"] * venta["cantidad"], venta["forma_pago"], revision),
         )
         return cur.fetchone() is not None
+
+    # ------------------------------------------------------------ comprobante
+
+    def guardar_foto(self, usuario: Usuario, venta_id: str, contenido: bytes) -> str:
+        """Recibe la foto de una transferencia. Solo se acepta un JPEG cuyo SHA-256 coincide con el registrado.
+
+        Queda 'pendiente' hasta que Google Drive confirme la copia. Devuelve 'guardada' o 'ya_subida'.
+        """
+        if not 1 <= len(contenido) <= L.BYTES_FOTO_MAX:
+            raise ErrorNegocio("cuerpo_demasiado_grande", "La foto debe pesar hasta 2 MB", 413)
+        if not contenido.startswith(b"\xff\xd8\xff"):  # cabecera JPEG real, no solo la extensión
+            raise datos_invalidos("El archivo no es una foto JPEG.")
+        huella = hashlib.sha256(contenido).hexdigest()
+        with self._db.transaccion() as cur:
+            cur.execute(
+                "SELECT v.vendedor_id, v.forma_pago, c.sha256, c.estado FROM ventas v "
+                "JOIN comprobantes c ON c.venta_id = v.id WHERE v.id = %s FOR UPDATE OF c",
+                (venta_id,),
+            )
+            fila = cur.fetchone()
+            if fila is None or (usuario.rol != "admin" and fila["vendedor_id"] != usuario.id):
+                raise ErrorNegocio("no_encontrado", "Venta no encontrada", 404)
+            if fila["estado"] == "subido":
+                return "ya_subida"
+            if huella != fila["sha256"]:
+                raise datos_invalidos("La foto no coincide con el SHA-256 registrado para esta venta.")
+            cur.execute("UPDATE comprobantes SET contenido = %s WHERE venta_id = %s", (contenido, venta_id))
+        return "guardada"
+
+    # ------------------------------------------------------------ consulta
+
+    def listar(self, usuario: Usuario, desde, hasta, vendedor_id: int | None, limite: int) -> list[dict]:
+        """Ventas en un rango de fechas. Un vendedor solo ve las suyas; el administrador ve todas."""
+        if usuario.rol != "admin":
+            vendedor_id = usuario.id
+        with self._db.transaccion() as cur:
+            cur.execute(
+                "SELECT v.id, v.fecha_venta, v.vendedor_id, v.cantidad, v.precio_centavos, v.total_centavos, "
+                "v.forma_pago, v.anulada_en, v.requiere_revision, r.cedula, r.hoja, r.fila "
+                "FROM ventas v JOIN registros_diarios r ON r.id = v.registro_id "
+                "WHERE v.fecha_venta BETWEEN %s AND %s AND (%s::bigint IS NULL OR v.vendedor_id = %s) "
+                "ORDER BY v.recibida_en DESC LIMIT %s",
+                (desde, hasta, vendedor_id, vendedor_id, limite),
+            )
+            return [
+                {**fila, "fecha_venta": fila["fecha_venta"].isoformat(),
+                 "anulada": fila["anulada_en"] is not None, "anulada_en": None}
+                for fila in cur.fetchall()
+            ]
 
     # ------------------------------------------------------------ anulación
 
