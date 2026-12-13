@@ -20,7 +20,7 @@ class Rutas(unittest.TestCase):
         usuarios.crear("vendedor1", "Vendedor", "vendedor", hash_clave(PIN))
         self.servicio = AuthService(usuarios, FakeDispositivos(), FakeAuditoria())
         self.db = FakeDb(disponible=True)
-        self.app = create_app(SETTINGS, db=self.db, auth_service=self.servicio)
+        self.app = create_app(SETTINGS, db=self.db, servicios={"auth_service": self.servicio})
         self.app.config["TESTING"] = True
         self.cliente = self.app.test_client()
 
@@ -83,7 +83,7 @@ class Rutas(unittest.TestCase):
         self.assertEqual(r.get_json()["error"], "servicio_no_disponible")
 
     def test_error_inesperado_no_filtra_detalles(self):
-        app = create_app(SETTINGS, db=self.db, auth_service=self.servicio)
+        app = create_app(SETTINGS, db=self.db, servicios={"auth_service": self.servicio})
         app.config["PROPAGATE_EXCEPTIONS"] = False
 
         @app.get("/api/falla")

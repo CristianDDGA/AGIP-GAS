@@ -29,3 +29,12 @@ class DispositivoService:
     def revocar(self, dispositivo_id: int, cuando: datetime) -> None:
         with self._db.transaccion() as cur:
             cur.execute("UPDATE dispositivos SET revocado_en = %s WHERE id = %s", (cuando, dispositivo_id))
+
+    def revocar_de_usuario(self, usuario_id: int, cuando: datetime) -> int:
+        """Revoca todos los dispositivos activos de un usuario. Devuelve cuántos revocó."""
+        with self._db.transaccion() as cur:
+            cur.execute(
+                "UPDATE dispositivos SET revocado_en = %s WHERE usuario_id = %s AND revocado_en IS NULL",
+                (cuando, usuario_id),
+            )
+            return cur.rowcount

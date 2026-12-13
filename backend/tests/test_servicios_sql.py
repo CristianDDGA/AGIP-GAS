@@ -28,12 +28,18 @@ class UsuarioServiceSql(unittest.TestCase):
     def test_buscar_sin_resultado_devuelve_none(self):
         self.assertIsNone(UsuarioService(BaseDatosFalsa([])).buscar_por_id(99))
 
-    def test_registrar_fallos_actualiza_intentos_y_bloqueo(self):
-        db = BaseDatosFalsa()
-        UsuarioService(db).registrar_fallos(1, 5, AHORA)
+    def test_registrar_fallo_es_un_solo_update_atomico(self):
+        db = BaseDatosFalsa([{"bloqueada": False}])
+        bloqueada = UsuarioService(db).registrar_fallo(1, AHORA)
         sql, params = db.cursor.consultas[0]
-        self.assertTrue(sql.startswith("UPDATE usuarios"))
-        self.assertEqual(params, (5, AHORA, 1))
+        self.assertEqual(len(db.cursor.consultas), 1)
+        self.assertIn("intentos_fallidos + 1", sql)
+        self.assertEqual(params, (5, 5, AHORA, 1, AHORA))
+        self.assertFalse(bloqueada)
+
+    def test_quinto_fallo_devuelve_bloqueada(self):
+        db = BaseDatosFalsa([{"bloqueada": True}])
+        self.assertTrue(UsuarioService(db).registrar_fallo(1, AHORA))
 
 
 class DispositivoServiceSql(unittest.TestCase):

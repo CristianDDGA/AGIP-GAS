@@ -5,6 +5,7 @@ from datetime import datetime
 
 from database import Database
 from models.usuario import Usuario
+from utils.limites import FALLOS_PARA_BLOQUEO
 
 
 class UsuarioService:
@@ -31,9 +32,33 @@ class UsuarioService:
             )
             return Usuario.from_row(cur.fetchone())
 
-    def registrar_fallos(self, usuario_id: int, intentos: int, bloqueado_hasta: datetime | None) -> None:
+    def registrar_fallo(self, usuario_id: int, bloqueo_hasta: datetime) -> bool:
+        """Suma un intento fallido de forma atómica. Devuelve True si este fallo bloqueó la cuenta.
+
+        Un solo UPDATE: dos fallos simultáneos suman dos, nunca uno. Al llegar al máximo, el contador
+        vuelve a cero y se fija el bloqueo.
+        """
         with self._db.transaccion() as cur:
             cur.execute(
-                "UPDATE usuarios SET intentos_fallidos = %s, bloqueado_hasta = %s WHERE id = %s",
-                (intentos, bloqueado_hasta, usuario_id),
+                "UPDATE usuarios SET "
+                "intentos_fallidos = CASE WHEN intentos_fallidos + 1 >= %s THEN 0 ELSE intentos_fallidos + 1 END, "
+                "bloqueado_hasta = CASE WHEN intentos_fallidos + 1 >= %s THEN %s ELSE bloqueado_hasta END "
+                "WHERE id = %s RETURNING (bloqueado_hasta = %s) AS bloqueada",
+                (FALLOS_PARA_BLOQUEO, FALLOS_PARA_BLOQUEO, bloqueo_hasta, usuario_id, bloqueo_hasta),
             )
+            fila = cur.fetchone()
+        return fila is not None and bool(fila["bloqueada"])
+
+    def limpiar_fallos(self, usuario_id: int) -> None:
+        with self._db.transaccion() as cur:
+            cur.execute("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s",
+                        (usuario_id,))
+
+    def listar_vendedores(self) -> list[Usuario]:
+        with self._db.transaccion() as cur:
+            cur.execute("SELECT * FROM usuarios WHERE rol = 'vendedor' ORDER BY usuario")
+            return [Usuario.from_row(fila) for fila in cur.fetchall()]
+
+    def cambiar_activo(self, usuario_id: int, activo: bool) -> None:
+        with self._db.transaccion() as cur:
+            cur.execute("UPDATE usuarios SET activo = %s WHERE id = %s", (activo, usuario_id))

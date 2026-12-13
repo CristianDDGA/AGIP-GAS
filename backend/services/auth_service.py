@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from models.dispositivo import Dispositivo
 from models.usuario import Usuario
 from utils.excepciones import ErrorNegocio, no_autenticado
-from utils.limites import FALLOS_PARA_BLOQUEO, HORAS_SESION_ADMIN, MINUTOS_DE_BLOQUEO
+from utils.limites import HORAS_SESION_ADMIN, MINUTOS_DE_BLOQUEO
 from utils.seguridad import RESUMEN_FALSO, generar_token, hash_clave, huella_token, verificar_clave
 from utils.validaciones import clave_admin_valida, usuario_valido
 
@@ -44,7 +44,7 @@ class AuthService:
             self._registrar_fallo(usuario, ahora)
             raise _credenciales_incorrectas()
 
-        self._usuarios.registrar_fallos(usuario.id, 0, None)
+        self._usuarios.limpiar_fallos(usuario.id)
         token = generar_token()
         expira_en = ahora + timedelta(hours=HORAS_SESION_ADMIN) if usuario.rol == "admin" else None
         self._dispositivos.crear(usuario.id, nombre_dispositivo, huella_token(token), expira_en)
@@ -52,13 +52,8 @@ class AuthService:
         return token, usuario
 
     def _registrar_fallo(self, usuario: Usuario, ahora: datetime) -> None:
-        intentos = usuario.intentos_fallidos + 1
-        if intentos >= FALLOS_PARA_BLOQUEO:
-            self._usuarios.registrar_fallos(usuario.id, 0, ahora + timedelta(minutes=MINUTOS_DE_BLOQUEO))
-            self._auditoria.registrar(usuario.id, "sesion.bloqueo")
-        else:
-            self._usuarios.registrar_fallos(usuario.id, intentos, None)
-            self._auditoria.registrar(usuario.id, "sesion.fallo")
+        bloqueada = self._usuarios.registrar_fallo(usuario.id, ahora + timedelta(minutes=MINUTOS_DE_BLOQUEO))
+        self._auditoria.registrar(usuario.id, "sesion.bloqueo" if bloqueada else "sesion.fallo")
 
     def validar(self, token: str) -> tuple[Usuario, Dispositivo]:
         """Devuelve (usuario, dispositivo) si el token sirve; si no, 401."""
