@@ -5,6 +5,9 @@ from datetime import timedelta
 
 from flask import Blueprint, Response, current_app, g, request
 
+from services.reporte_service import ReporteService
+from utils.hoja_pdf import generar_pdf
+
 from utils import validaciones as v
 from utils.autenticacion import rol_requerido
 from utils.excepciones import datos_invalidos
@@ -23,6 +26,16 @@ def _seguro(valor) -> str:
     return "'" + texto if texto[:1] in ("=", "+", "-", "@") else texto
 
 
+def fila_csv(venta: dict) -> list[str]:
+    """Una venta como fila del CSV, en el orden de COLUMNAS."""
+    return [
+        _seguro(venta["fecha_venta"]), _seguro(venta["hoja"]), _seguro(venta["fila"]), _seguro(venta["cedula"]),
+        _seguro(venta["vendedor_id"]), _seguro(venta["cantidad"]), _seguro(venta["precio_centavos"]),
+        _seguro(venta["total_centavos"]), _seguro(venta["forma_pago"]),
+        "sí" if venta["anulada"] else "no", "sí" if venta["requiere_revision"] else "no",
+    ]
+
+
 @bp.get("/ventas.csv")
 @rol_requerido("admin")
 def ventas_csv():
@@ -37,13 +50,28 @@ def ventas_csv():
     escritor = csv.writer(salida, delimiter=";")
     escritor.writerow(COLUMNAS)
     for venta in ventas:
-        escritor.writerow([_seguro(venta[c]) for c in COLUMNAS[:4]] + [_seguro(venta["vendedor_id"]),
-                          _seguro(venta["cantidad"]), _seguro(venta["precio_centavos"]),
-                          _seguro(venta["total_centavos"]), _seguro(venta["forma_pago"]),
-                          "sí" if venta["anulada"] else "no", "sí" if venta["requiere_revision"] else "no"])
+        escritor.writerow(fila_csv(venta))
     nombre = f"ventas_{desde.isoformat()}_{hasta.isoformat()}.csv"
     return Response(
         "\ufeff" + salida.getvalue(),  # BOM: Excel reconoce los acentos
         mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
+    )
+
+
+@bp.get("/hojas.pdf")
+@rol_requerido("admin")
+def hojas_pdf():
+    """Hojas de registro en PDF, sobre la plantilla oficial: una página por hoja."""
+    hoy = hoy_ecuador()
+    desde = v.fecha_iso(request.args.get("desde", hoy.isoformat()), "desde")
+    hasta = v.fecha_iso(request.args.get("hasta", hoy.isoformat()), "hasta")
+    if desde > hasta or (hasta - desde).days > 62:
+        raise datos_invalidos("El rango de fechas no es válido (máximo dos meses para las hojas).")
+    hojas = ReporteService(current_app.extensions["db"]).hojas(desde, hasta)
+    nombre = f"hojas_{desde.isoformat()}_{hasta.isoformat()}.pdf"
+    return Response(
+        generar_pdf(hojas),
+        mimetype="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
     )

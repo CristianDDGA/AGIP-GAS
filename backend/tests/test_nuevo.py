@@ -11,7 +11,7 @@ from tests.fakes import BaseDatosFalsa, FakeAuditoria, FakeDispositivos, FakeUsu
 from utils.excepciones import ErrorNegocio
 from utils.seguridad import hash_clave
 from utils.validaciones import nombre_persona, pin_valido
-from routes.reportes_routes import _seguro
+from routes.reportes_routes import COLUMNAS, _seguro, fila_csv
 
 AHORA = datetime(2026, 12, 13, tzinfo=timezone.utc)
 ADMIN = Usuario(1, "admin", "Administrador", "admin", "h", True, 0, None)
@@ -112,6 +112,15 @@ class Reportes(unittest.TestCase):
         self.assertEqual(_seguro("+1"), "'+1")
         self.assertEqual(_seguro("Efectivo"), "Efectivo")
         self.assertEqual(_seguro(None), "")
+
+    def test_fila_csv_tiene_todas_las_columnas(self):
+        venta = {"fecha_venta": "2026-12-13", "hoja": 3, "fila": 2, "cedula": "1712340007", "vendedor_id": 7,
+                 "cantidad": 2, "precio_centavos": 165, "total_centavos": 330, "forma_pago": "Efectivo",
+                 "anulada": False, "requiere_revision": True}
+        fila = fila_csv(venta)
+        self.assertEqual(len(fila), len(COLUMNAS))
+        self.assertEqual(fila[0], "2026-12-13")
+        self.assertEqual(fila[-2:], ["no", "sí"])
 
 
 if __name__ == "__main__":
