@@ -30,9 +30,14 @@ class ReporteService:
 
 
 def agrupar_hojas(filas: list[dict]) -> list[HojaImpresa]:
-    """Agrupa las filas de registro por (fecha, vendedor, hoja). Una fila con 0 tanques es una venta anulada."""
+    """Agrupa las filas de registro por (fecha, vendedor, hoja).
+
+    Las ventas anuladas no van en la hoja: una fila sin tanques vigentes se omite y su número queda libre.
+    """
     hojas: "OrderedDict[tuple, HojaImpresa]" = OrderedDict()
     for fila in filas:
+        if fila["tanques"] == 0:
+            continue
         clave = (fila["fecha"], fila["vendedor_id"], fila["hoja"])
         if clave not in hojas:
             hojas[clave] = HojaImpresa(fecha=fila["fecha"], vendedor=fila["vendedor"], numero=fila["hoja"])
@@ -41,6 +46,5 @@ def agrupar_hojas(filas: list[dict]) -> list[HojaImpresa]:
             cedula=fila["cedula"],
             cantidad=fila["tanques"],
             total_centavos=fila["total_centavos"],
-            anulada=fila["tanques"] == 0,
         ))
     return list(hojas.values())

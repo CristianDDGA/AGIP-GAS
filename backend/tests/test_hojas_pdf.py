@@ -21,9 +21,17 @@ class Agrupacion(unittest.TestCase):
         hojas = agrupar_hojas(filas)
         self.assertEqual([(h.numero, len(h.filas)) for h in hojas], [(3, 2), (4, 1)])
 
-    def test_tanques_cero_se_marcan_como_anuladas(self):
-        hojas = agrupar_hojas([{**FILA, "fila": 1, "cedula": "1712340007", "tanques": 0, "total_centavos": 0}])
-        self.assertTrue(hojas[0].filas[0].anulada)
+    def test_ventas_anuladas_no_van_en_la_hoja(self):
+        filas = [
+            {**FILA, "fila": 1, "cedula": "1712340007", "tanques": 0, "total_centavos": 0},
+            {**FILA, "fila": 2, "cedula": "1550007999", "tanques": 1, "total_centavos": 165},
+        ]
+        hojas = agrupar_hojas(filas)
+        self.assertEqual([(f.nro, f.cedula) for f in hojas[0].filas], [(2, "1550007999")])
+
+    def test_hoja_sin_ventas_vigentes_no_se_imprime(self):
+        self.assertEqual(agrupar_hojas([{**FILA, "fila": 1, "cedula": "1712340007", "tanques": 0,
+                                         "total_centavos": 0}]), [])
 
 
 class Pdf(unittest.TestCase):
