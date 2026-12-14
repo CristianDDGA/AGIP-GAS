@@ -61,6 +61,7 @@ Abre http://127.0.0.1:5000/api/salud
 | `POST /api/vendedores/<id>/estado` | Administrador | Activa o desactiva; al desactivar, corta sus teléfonos |
 | `POST /api/vendedores/<id>/revocar` | Administrador | Revoca todos los teléfonos del vendedor |
 | `GET /api/reportes/ventas.csv?desde=&hasta=` | Administrador | Ventas en CSV para Excel (máximo 5000 filas) |
+| `GET /api/reportes/hojas.pdf?desde=&hasta=` | Administrador | Hojas de registro en PDF sobre la plantilla oficial, una página por hoja (máximo dos meses) |
 
 Token: `Authorization: Bearer <token>`. Errores: `{"error": "código", "mensaje": "texto"}`.
 
