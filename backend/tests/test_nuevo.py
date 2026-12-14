@@ -125,3 +125,19 @@ class Reportes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnulacionesLote(unittest.TestCase):
+    ID_2 = "22222222-2222-4222-8222-222222222222"
+
+    def test_varias_anulaciones_cada_una_con_su_resultado(self):
+        from services.venta_service import VentaService
+        from tests.fakes import BaseDatosFalsa
+        base = {"registro_id": 1, "vendedor_id": 7}
+        # 1.ª: base + venta anulada ahora; 2.ª: otra venta de otro vendedor (404)
+        filas = [base, {"cantidad": 2}, {"registro_id": 2, "vendedor_id": 9}]
+        servicio = VentaService(BaseDatosFalsa(filas), None, None, FakeAuditoria())
+        resultados = servicio.anular_lote(VENDEDOR, [ID, self.ID_2])
+        self.assertEqual(resultados[0]["estado"], "anulada")
+        self.assertEqual(resultados[1]["estado"], "rechazada")
+        self.assertEqual(resultados[1]["codigo"], "no_encontrado")

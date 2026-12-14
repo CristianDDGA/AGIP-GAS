@@ -52,7 +52,7 @@ Abre http://127.0.0.1:5000/api/salud
 | `POST /api/precio` | Administrador | Agrega un precio nuevo (no edita el anterior) |
 | `GET /api/cuenta` | Con token | Cuenta para transferencias |
 | `POST /api/cuenta` | Administrador | Agrega una cuenta nueva (no edita la anterior) |
-| `POST /api/ventas` | Vendedor | Envía un lote de hasta 50 ventas; responde el resultado de cada una |
+| `POST /api/ventas` | Vendedor | Lote de hasta 50 elementos: `ventas` (nuevas) y `anulaciones` (IDs). Responde el resultado de cada uno |
 | `GET /api/ventas?desde=&hasta=&vendedor_id=&limite=` | Con token | Ventas de un rango (el vendedor solo ve las suyas) |
 | `PUT /api/ventas/<id>/comprobante` | Vendedor (propia) o administrador | Sube la foto JPEG de una transferencia (se guarda pendiente de Drive) |
 | `POST /api/ventas/<id>/anulacion` | Vendedor (propias) o administrador | Anula una venta; no la borra |

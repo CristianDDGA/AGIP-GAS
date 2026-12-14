@@ -156,6 +156,17 @@ class VentaService:
 
     # ------------------------------------------------------------ anulación
 
+    def anular_lote(self, usuario: Usuario, ids: list[str]) -> list[dict]:
+        """Anula varias ventas. Cada una se resuelve por separado: una rechazada no impide las demás."""
+        resultados = []
+        for venta_id in ids:
+            try:
+                resultados.append({"id": venta_id, "estado": self.anular(usuario, venta_id)})
+            except ErrorNegocio as error:
+                resultados.append({"id": venta_id, "estado": "rechazada",
+                                   "codigo": error.codigo, "mensaje": error.mensaje})
+        return resultados
+
     def anular(self, usuario: Usuario, venta_id: str) -> str:
         """Anula una venta propia (o cualquiera, si es administrador). Devuelve 'anulada' o 'ya_anulada'.
 
