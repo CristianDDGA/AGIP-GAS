@@ -64,11 +64,9 @@ def _formato_dinero(centavos: int) -> str:
 def _pagina_superpuesta(hoja: HojaImpresa, cantidad_total: int, total_centavos: int) -> bytes:
     buffer = io.BytesIO()
     c = canvas.Canvas(buffer, pagesize=(792, ALTO_PAGINA))
-    # Encabezado: lugar y fecha, distribución (vendedor y número de hoja)
+    # Encabezado: solo el lugar y la fecha. "Distribución" queda vacío para llenarlo a mano.
     c.setFont("Helvetica", 9)
     c.drawString(118, ALTO_PAGINA - 86, hoja.fecha.strftime("%d/%m/%Y"))
-    c.setFont("Helvetica", 9)
-    c.drawString(503, ALTO_PAGINA - 86, f"Hoja {hoja.numero}")  # sin el nombre del vendedor
 
     for fila in hoja.filas:
         y = _y_centro(fila.nro)
