@@ -13,6 +13,7 @@ from config import Settings
 from database import Database
 from routes.auth_routes import bp as auth_bp
 from routes.configuracion_routes import bp as configuracion_bp
+from routes.comprobantes_routes import bp as comprobantes_bp
 from routes.cuenta_routes import bp as cuenta_bp
 from routes.health_routes import bp as health_bp
 from routes.precio_routes import bp as precio_bp
@@ -21,6 +22,8 @@ from routes.ventas_routes import bp as ventas_bp
 from routes.vendedores_routes import bp as vendedores_bp
 from services.auditoria_service import AuditoriaService
 from services.auth_service import AuthService
+from services.comprobante_service import ComprobanteService
+from services.drive_service import crear_cliente
 from services.cuenta_service import CuentaService
 from services.dispositivo_service import DispositivoService
 from services.precio_service import PrecioService
@@ -49,6 +52,12 @@ def create_app(settings: Settings | None = None, db=None, servicios: dict | None
         "venta_service": VentaService(db, precios, cuentas, auditoria),
         "vendedor_service": VendedorService(UsuarioService(db), DispositivoService(db), auditoria),
     }
+    if "comprobante_service" not in (servicios or {}):
+        cliente_drive = None
+        if settings.drive_client_id and settings.drive_client_secret and settings.drive_refresh_token:
+            cliente_drive = crear_cliente(settings.drive_client_id, settings.drive_client_secret,
+                                          settings.drive_refresh_token)
+        por_defecto["comprobante_service"] = ComprobanteService(db, cliente_drive)
     servicios = {**por_defecto, **(servicios or {})}
 
     app = Flask(__name__)
@@ -75,6 +84,7 @@ def create_app(settings: Settings | None = None, db=None, servicios: dict | None
     app.register_blueprint(ventas_bp, url_prefix=f"{API_PREFIX}/ventas")
     app.register_blueprint(vendedores_bp, url_prefix=f"{API_PREFIX}/vendedores")
     app.register_blueprint(reportes_bp, url_prefix=f"{API_PREFIX}/reportes")
+    app.register_blueprint(comprobantes_bp, url_prefix=f"{API_PREFIX}/comprobantes")
     return app
 
 
