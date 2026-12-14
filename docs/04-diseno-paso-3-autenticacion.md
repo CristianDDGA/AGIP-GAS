@@ -1,3 +1,5 @@
+> **Estado:** implementado en `develop`. Este documento describe el diseño aprobado del paso 3; el estado actual del backend está en `docs/03-arquitectura-backend.md`.
+
 # Diseño del paso 3 – Autenticación y roles
 
 Estado: **aprobado y construido** (paso 3 completado). Decisiones tomadas: sin segundo factor por ahora; token del administrador de 8 horas (migración `0002`); mensaje "Demasiados intentos" aceptado; usuario inicial `admin` por defecto, elegible con `--usuario`; CORS por lista blanca en `CORS_ORIGENES`.
