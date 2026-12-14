@@ -54,7 +54,8 @@ Abre http://127.0.0.1:5000/api/salud
 | `POST /api/cuenta` | Administrador | Agrega una cuenta nueva (no edita la anterior) |
 | `POST /api/ventas` | Vendedor | Lote de hasta 50 elementos: `ventas` (nuevas) y `anulaciones` (IDs). Responde el resultado de cada uno |
 | `GET /api/ventas?desde=&hasta=&vendedor_id=&limite=` | Con token | Ventas de un rango (el vendedor solo ve las suyas) |
-| `PUT /api/ventas/<id>/comprobante` | Vendedor (propia) o administrador | Sube la foto JPEG de una transferencia (se guarda pendiente de Drive) |
+| `PUT /api/ventas/<id>/comprobante` | Vendedor (propia) o administrador | Sube la foto JPEG de una transferencia; la copia a Drive se intenta al momento |
+| `POST /api/comprobantes/reintentar` | Administrador | Reintenta subir a Drive las fotos pendientes |
 | `POST /api/ventas/<id>/anulacion` | Vendedor (propias) o administrador | Anula una venta; no la borra |
 | `GET /api/vendedores` | Administrador | Lista de vendedores |
 | `POST /api/vendedores` | Administrador | Crea un vendedor con PIN de 6 dígitos |
@@ -62,6 +63,7 @@ Abre http://127.0.0.1:5000/api/salud
 | `POST /api/vendedores/<id>/revocar` | Administrador | Revoca todos los teléfonos del vendedor |
 | `GET /api/reportes/ventas.csv?desde=&hasta=` | Administrador | Ventas en CSV para Excel (máximo 5000 filas) |
 | `GET /api/reportes/hojas.pdf?desde=&hasta=` | Administrador | Hojas de registro en PDF sobre la plantilla oficial, una página por hoja (máximo dos meses) |
+| `POST /api/reportes/drive?desde=&hasta=` | Administrador | Sube a Google Drive un PDF por día (máximo 31 días) |
 
 Token: `Authorization: Bearer <token>`. Errores: `{"error": "código", "mensaje": "texto"}`.
 
@@ -86,3 +88,8 @@ Prueba de concurrencia contra la base real (crea datos de prueba y los borra):
 - Administrador: sesión de 8 horas. Vendedor: sin caducidad por tiempo, solo revocación.
 - Las claves y tokens nunca se guardan en claro (scrypt y SHA-256).
 - Las tablas tienen RLS activo en Supabase.
+
+## Google Drive (una sola vez)
+1. Pon `GOOGLE_DRIVE_CLIENT_ID` y `GOOGLE_DRIVE_CLIENT_SECRET` en `.env`.
+2. Ejecuta `.\.venv\Scripts\python.exe scripts\autorizar_drive.py`, inicia sesión con la cuenta del administrador y acepta el permiso. El token se guarda solo en `.env`.
+3. Reinicia la API.

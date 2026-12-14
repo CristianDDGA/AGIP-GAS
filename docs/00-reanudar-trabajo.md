@@ -7,11 +7,11 @@
 |---|---|
 | Análisis, diseño de interacción y arquitectura | Hechos (`docs/01`, `02`, `03`) |
 | Prototipos de la app móvil y del panel web | Hechos y aprobados (`prototipo/`) |
-| Backend Flask (solo API) | **Funcional en `develop`**: sesiones, precios, cuentas, vendedores, ventas, comprobantes, reportes CSV y PDF. Ver `backend/README.md` |
+| Backend Flask (solo API) | **Completo en `develop`**: sesiones, precios, cuentas, vendedores, ventas (con anulaciones en lote), comprobantes, reportes CSV y PDF, y Google Drive. Ver `backend/README.md` |
 | Pruebas | 76 con base falsa, más `scripts/prueba_concurrencia.py` y `scripts/prueba_flujo.py` contra Supabase |
 | Colección de Postman | `docs/postman/` |
-| Google Drive (fotos de comprobantes) | **Pendiente**: falta el ID de cliente OAuth |
-| Despliegue en Render | **Pendiente**: `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos |
+| Google Drive (fotos y hojas diarias) | **Hecho**: fotos de comprobantes y un PDF por día, en carpetas por año y mes |
+| Despliegue en Render | **Pendiente**: `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos; falta crear el servicio |
 | App Flutter (vendedor y administrador) | **Pendiente**: el próximo paso del frente |
 | Modo sin internet | **Pendiente**: se diseña junto con la app |
 
