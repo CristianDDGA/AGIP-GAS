@@ -1,7 +1,7 @@
 # Diseño de interacción (IHC / UX / UI)
 
 Referencias aplicadas: **ISO 9241-210** (diseño centrado en el usuario), **ISO 9241-110** (principios de diálogo), las **10 heurísticas de Nielsen**, **WCAG 2.2 nivel AA** y **Material Design 3 / Android** (objetivos táctiles de 48 dp).
-Estado: aplicado al prototipo `prototipo/index.html`. **No se ha probado con usuarios reales**; ver sección 6.
+Estado: aplicado al prototipo `index.html` (fuera del repositorio, en `Documents\AGIP-prototipo`). **No se ha probado con usuarios reales**; ver sección 6.
 
 ## 1. Contexto de uso (ISO 9241-210, fase "comprender")
 - **Usuario:** vendedor de bodega, atención rápida, probablemente de pie, con una mano ocupada, a veces con poca luz o sol. Nivel técnico básico. Puede haber cola de clientes.
@@ -45,7 +45,7 @@ Adecuación a la tarea, autodescripción, controlabilidad, conformidad con las e
 | TalkBack | Etiquetas semánticas (`Semantics`) en Flutter. | Pendiente (Flutter) |
 
 ## 5. UI: sistema visual VEPAGAS
-- **Marca:** logo en la cabecera (`prototipo/assets/vepagas.png`).
+- **Marca:** logo en la cabecera (`assets/vepagas.png` del prototipo, fuera del repositorio).
 - **Color:** rojo #c0183f (acción principal), amarillo #f8d818 (acento: pestaña activa, progreso, pasos; nunca texto sobre blanco), negro #17171a (estructura). Estados de error y éxito van siempre con icono y texto, porque el rojo también es color de marca.
 - **Iconos:** un solo juego propio en SVG, trazo de 2 px sobre rejilla de 24. Sin emojis. En Flutter: Material Symbols.
 - **Tipografía:** Roboto / sistema. Cifras clave grandes (cédula 24, total 28, vendido hoy 40).

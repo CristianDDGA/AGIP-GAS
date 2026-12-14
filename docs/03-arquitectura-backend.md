@@ -1,6 +1,6 @@
 # Arquitectura del backend – AGIP-GAS (VEPAGAS)
 
-Estado: **backend funcional en `develop`**. Pendientes: Google Drive (espera el ID de cliente), despliegue en Render y la app Flutter. Última revisión: 2026-12-13.
+Estado: **backend completo en `develop`**. Pendientes: despliegue en Render y la app Flutter. Última revisión: 2026-12-13.
 
 Sistema para registrar la venta diaria de cilindros de GLP y generar la hoja de registro oficial para el SRI.
 
@@ -15,7 +15,7 @@ Sistema para registrar la venta diaria de cilindros de GLP y generar la hoja de 
 |---|---|---|
 | API Flask | Render (plan gratuito) | Un proceso, 4 hilos (`render.yaml`). Se duerme tras 15 minutos sin uso. |
 | Base de datos | Supabase, PostgreSQL (São Paulo) | Pool de 5 conexiones (el plan gratuito permite 15). RLS activo en todas las tablas. Sin copias automáticas. |
-| Fotos de comprobantes | Google Drive del administrador | Pendiente. Mientras tanto, la foto queda en la tabla `comprobantes`. |
+| Fotos de comprobantes y hojas diarias | Google Drive del administrador (permiso `drive.file`) | Activo. Si Drive no responde, la foto queda en la base como pendiente y se reintenta. |
 
 Ver `docs/DESPLIEGUE_RENDER.md`.
 
@@ -30,11 +30,11 @@ flowchart LR
     F["API Flask (solo JSON)"]
   end
   DB[("Supabase · PostgreSQL")]
-  G["Google Drive (pendiente)"]
+  G["Google Drive del administrador"]
   M -- "HTTPS · JSON" --> F
   W -- "HTTPS · JSON" --> F
   F --> DB
-  F -. "pendiente" .-> G
+  F -- "fotos y hojas diarias" --> G
 ```
 
 | Problema | Decisión |
@@ -57,7 +57,7 @@ flowchart LR
 | `cuentas_bancarias` | Historial de la cuenta para transferencias |
 | `registros_diarios` | Una línea por cédula y día, con el total de tanques (máximo 4) |
 | `ventas` | Cada compra o anulación; `id` UUID del teléfono |
-| `comprobantes` | SHA-256 de la foto de cada transferencia; `contenido` (BYTEA) hasta confirmar la copia en Drive |
+| `comprobantes` | SHA-256 de la foto de cada transferencia; `drive_id`; `contenido` (BYTEA) mientras la copia en Drive está pendiente, después se vacía |
 
 Dinero en centavos (enteros). Fechas en hora de Ecuador (UTC-5).
 
@@ -86,9 +86,10 @@ Ver la tabla completa en `backend/README.md`. Resumen:
 - **Sesión:** `POST/DELETE /api/sesion`
 - **Configuración para el teléfono:** `GET /api/configuracion`
 - **Precio y cuenta:** `GET/POST /api/precio`, `GET/POST /api/cuenta`
-- **Ventas:** `POST /api/ventas` (lote de hasta 50), `GET /api/ventas`, `PUT /api/ventas/<id>/comprobante`, `POST /api/ventas/<id>/anulacion`
+- **Ventas:** `POST /api/ventas` (lote de hasta 50 con ventas nuevas y anulaciones), `GET /api/ventas`, `PUT /api/ventas/<id>/comprobante` (sube a Drive al momento), `POST /api/ventas/<id>/anulacion`
+- **Comprobantes (administrador):** `POST /api/comprobantes/reintentar`
 - **Vendedores (administrador):** `GET/POST /api/vendedores`, `POST /api/vendedores/<id>/estado`, `POST /api/vendedores/<id>/revocar`
-- **Reportes (administrador):** `GET /api/reportes/ventas.csv`, `GET /api/reportes/hojas.pdf`
+- **Reportes (administrador):** `GET /api/reportes/ventas.csv`, `GET /api/reportes/hojas.pdf`, `POST /api/reportes/drive` (un PDF por día en `AGIP-GAS Reportes / año / mes`)
 
 ## 8. Seguridad
 | Amenaza | Medida |
@@ -103,11 +104,16 @@ Ver la tabla completa en `backend/README.md`. Resumen:
 | Base expuesta por la API automática de Supabase | RLS activo y sin políticas; solo el backend se conecta |
 
 ## 9. Pendiente
-1. **Google Drive:** subir las fotos y vaciar `comprobantes.contenido` al confirmar. Necesita el ID de cliente OAuth del administrador.
-2. **Despliegue en Render:** `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos; falta crear el servicio.
-3. **App Flutter:** interfaz del vendedor (venta, sin internet, cola de envío) y del administrador.
-4. **Anulaciones en lote:** hoy una a la vez.
-5. **Modo sin internet:** numeración de filas offline y cola de sincronización; se decide con la app.
+1. **Despliegue en Render:** `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos; falta crear el servicio y cargar las variables (incluidas las de Google Drive).
+2. **App Flutter:** interfaz del vendedor (venta, sin internet, cola de envío) y del administrador.
+3. **Modo sin internet:** numeración de filas offline y cola de sincronización; se decide con la app.
+
+## 9b. Google Drive
+- Cliente OAuth de tipo **Aplicación de escritorio**, con el permiso `drive.file` (la app solo ve lo que ella crea). La app está publicada en Google Auth Platform.
+- Autorización única con `scripts/autorizar_drive.py`: guarda el token de larga duración en `backend/.env`.
+- Variables: `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN`. Sin token, las fotos quedan pendientes en la base y no se suben hojas.
+- Comprobantes: carpeta `AGIP-GAS Comprobantes`, con archivos `comprobante_<fecha>_<id>.jpg`. Sin cédula en el nombre.
+- Hojas diarias: `AGIP-GAS Reportes / año / mes / AAAA-MM-DD_hojas.pdf`. Si el archivo del día ya existe, se reemplaza.
 
 ## 10. Decisiones tomadas
 - Flutter para todas las interfaces; Flask solo como API.
