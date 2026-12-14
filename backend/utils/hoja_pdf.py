@@ -67,8 +67,8 @@ def _pagina_superpuesta(hoja: HojaImpresa, cantidad_total: int, total_centavos: 
     # Encabezado: lugar y fecha, distribución (vendedor y número de hoja)
     c.setFont("Helvetica", 9)
     c.drawString(118, ALTO_PAGINA - 86, hoja.fecha.strftime("%d/%m/%Y"))
-    c.setFont("Helvetica", 7.5)
-    c.drawString(500, ALTO_PAGINA - 86, f"{hoja.vendedor} · hoja {hoja.numero}")
+    c.setFont("Helvetica", 9)
+    c.drawString(503, ALTO_PAGINA - 86, f"Hoja {hoja.numero}")  # sin el nombre del vendedor
 
     for fila in hoja.filas:
         y = _y_centro(fila.nro)
