@@ -33,6 +33,9 @@ class Settings:
     database_url: str
     cors_origins: tuple[str, ...]
     port: int
+    drive_client_id: str = ""       # cliente OAuth «Aplicación de escritorio»
+    drive_client_secret: str = ""
+    drive_refresh_token: str = ""   # se obtiene una sola vez con scripts/autorizar_drive.py
 
     @classmethod
     def from_env(cls, env=None, leer_archivo: bool = True) -> "Settings":
@@ -54,4 +57,7 @@ class Settings:
             database_url=url_de_postgres(url),
             cors_origins=origenes,
             port=int(env.get("PORT") or "5000"),  # Render asigna PORT; en local, 5000
+            drive_client_id=(env.get("GOOGLE_DRIVE_CLIENT_ID") or "").strip(),
+            drive_client_secret=(env.get("GOOGLE_DRIVE_CLIENT_SECRET") or "").strip(),
+            drive_refresh_token=(env.get("GOOGLE_DRIVE_REFRESH_TOKEN") or "").strip(),
         )

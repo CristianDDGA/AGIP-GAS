@@ -44,7 +44,9 @@ def consultar():
 def subir_comprobante(venta_id):
     v.id_venta({"id": venta_id})
     estado = current_app.extensions["venta_service"].guardar_foto(g.usuario, venta_id, request.get_data(cache=False))
-    return jsonify({"estado": estado})
+    # Intento inmediato en Drive; si falla, la foto queda pendiente y se reintenta después
+    drive = current_app.extensions["comprobante_service"].subir(venta_id)
+    return jsonify({"estado": estado, "drive": drive})
 
 
 @bp.post("/<venta_id>/anulacion")
