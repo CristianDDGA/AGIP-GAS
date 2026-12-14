@@ -6,7 +6,7 @@
 | Parte | Estado |
 |---|---|
 | Análisis, diseño de interacción y arquitectura | Hechos (`docs/01`, `02`, `03`) |
-| Prototipos de la app móvil y del panel web | Hechos y aprobados (`prototipo/`) |
+| Prototipos de la app móvil y del panel web | Hechos y aprobados. Fuera del repositorio: carpeta local `Documents\AGIP-prototipo` |
 | Backend Flask (solo API) | **Completo en `develop`**: sesiones, precios, cuentas, vendedores, ventas (con anulaciones en lote), comprobantes, reportes CSV y PDF, y Google Drive. Ver `backend/README.md` |
 | Pruebas | 76 con base falsa, más `scripts/prueba_concurrencia.py` y `scripts/prueba_flujo.py` contra Supabase |
 | Colección de Postman | `docs/postman/` |

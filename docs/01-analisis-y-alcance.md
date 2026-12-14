@@ -87,7 +87,7 @@
 - Control de versiones con Git y commits pequeños.
 
 ## 7. Hoja de ruta
-1. **Prototipos y alcance:** hecho (`prototipo/`).
+1. **Prototipos y alcance:** hecho. Los archivos están fuera del repositorio (carpeta local `Documents\AGIP-prototipo`).
 2. **Backend Flask (MVC):** pasos 1 y 2 hechos; siguiente, autenticación. Detalle en `docs/03-arquitectura-backend.md`, sección 10.
 3. Panel web del administrador conectado a datos reales.
 4. Copia de comprobantes a Google Drive y despliegue (Render + Supabase).
