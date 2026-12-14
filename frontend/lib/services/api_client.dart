@@ -23,6 +23,33 @@ class ApiClient {
   Future<Map<String, dynamic>> delete(String ruta, {String? token}) =>
       _enviar('DELETE', ruta, token: token);
 
+  /// Envía bytes crudos (la foto del comprobante) con el tipo de contenido indicado.
+  Future<Map<String, dynamic>> putBytes(
+    String ruta,
+    List<int> contenido, {
+    required String contentType,
+    String? token,
+  }) async {
+    final uri = Uri.parse('$baseUrl$ruta');
+    final cabeceras = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': contentType,
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+    try {
+      final respuesta = await _cliente
+          .put(uri, headers: cabeceras, body: contenido)
+          .timeout(tiempoEsperaApi);
+      return _leer(respuesta);
+    } on TimeoutException {
+      throw const ApiException(codigo: 'tiempo_agotado', mensaje: 'El servidor tardó demasiado. Intenta de nuevo.');
+    } on SocketException {
+      throw const ApiException(codigo: 'sin_conexion', mensaje: 'No hay conexión con el servidor.');
+    } on http.ClientException {
+      throw const ApiException(codigo: 'sin_conexion', mensaje: 'No se pudo conectar con el servidor.');
+    }
+  }
+
   Future<Map<String, dynamic>> _enviar(
     String metodo,
     String ruta, {

@@ -6,6 +6,7 @@ import '../controllers/sesion_controller.dart';
 import '../pages/cargando_page.dart';
 import '../pages/entrar_page.dart';
 import '../pages/inicio_page.dart';
+import '../pages/vendedor/nueva_venta_page.dart';
 
 /// Rutas de la app. Sin sesión, solo se ve /entrar; con sesión, se entra a /.
 final routerProvider = Provider<GoRouter>((ref) {
@@ -29,6 +30,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/cargando', builder: (_, _) => const CargandoPage()),
       GoRoute(path: '/entrar', builder: (_, _) => const EntrarPage()),
       GoRoute(path: '/', builder: (_, _) => const InicioPage()),
+      GoRoute(path: '/venta/nueva', builder: (_, _) => const NuevaVentaPage()),
     ],
   );
 });
