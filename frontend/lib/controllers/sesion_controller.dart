@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../models/sesion.dart';
 import '../services/api_client.dart';
+import '../services/api_exception.dart';
 import '../services/auth_service.dart';
 import '../services/token_storage.dart';
 
@@ -26,6 +27,16 @@ class SesionController extends AsyncNotifier<Sesion?> {
           clave: clave,
           dispositivo: _nombreDispositivo(),
         );
+    if (kIsWeb && !sesion.esAdmin) {
+      // La versión web es solo para el administrador: el vendedor no se queda con sesión aquí.
+      try {
+        await ref.read(authServiceProvider).cerrar(sesion.token);
+      } catch (_) {}
+      throw const ApiException(
+        codigo: 'solo_administrador',
+        mensaje: 'La versión web es solo para el administrador. Los vendedores usan la app del teléfono.',
+      );
+    }
     await ref.read(tokenStorageProvider).guardar(sesion);
     state = AsyncData(sesion);
   }
