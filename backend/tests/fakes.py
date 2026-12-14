@@ -45,6 +45,9 @@ class FakeUsuarios:
     def listar_vendedores(self):
         return sorted((u for u in self.filas.values() if u.rol == "vendedor"), key=lambda u: u.usuario)
 
+    def cambiar_nombre(self, usuario_id, nombre):
+        self.filas[usuario_id] = replace(self.filas[usuario_id], nombre=nombre)
+
     def cambiar_activo(self, usuario_id, activo):
         self.filas[usuario_id] = replace(self.filas[usuario_id], activo=activo)
 

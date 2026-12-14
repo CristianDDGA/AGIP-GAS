@@ -32,3 +32,16 @@ class PrecioService:
                 "INSERT INTO precios (precio_centavos, vigente_desde, creado_por) VALUES (%s, now(), %s)",
                 (precio_centavos, admin_id),
             )
+
+    def historial(self, limite: int = 50) -> list[dict]:
+        """Cambios de precio, del más reciente al más antiguo. Solo lectura: un precio nunca se edita."""
+        with self._db.transaccion() as cur:
+            cur.execute(
+                "SELECT precio_centavos, vigente_desde FROM precios "
+                "ORDER BY vigente_desde DESC, id DESC LIMIT %s",
+                (limite,),
+            )
+            return [
+                {"precio_centavos": fila["precio_centavos"], "vigente_desde": fila["vigente_desde"].astimezone(ECUADOR).isoformat()}
+                for fila in cur.fetchall()
+            ]

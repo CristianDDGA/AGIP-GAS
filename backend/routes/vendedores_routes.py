@@ -40,6 +40,15 @@ def cambiar_estado(vendedor_id):
     return jsonify(_vista(vendedor))
 
 
+@bp.put("/<int:vendedor_id>")
+@rol_requerido("admin")
+def renombrar(vendedor_id):
+    datos = cuerpo_json()
+    revisar_json(datos)
+    vendedor = current_app.extensions["vendedor_service"].cambiar_nombre(g.usuario, vendedor_id, datos)
+    return jsonify(_vista(vendedor))
+
+
 @bp.post("/<int:vendedor_id>/revocar")
 @rol_requerido("admin")
 def revocar(vendedor_id):

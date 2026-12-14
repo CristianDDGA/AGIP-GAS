@@ -14,6 +14,12 @@ def consultar():
     return jsonify({"precio_centavos": current_app.extensions["precio_service"].vigente()})
 
 
+@bp.get("/historial")
+@rol_requerido("admin")
+def historial():
+    return jsonify({"historial": current_app.extensions["precio_service"].historial()})
+
+
 @bp.post("")
 @rol_requerido("admin")
 def cambiar():

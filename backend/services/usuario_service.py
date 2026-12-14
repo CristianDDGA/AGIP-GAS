@@ -59,6 +59,10 @@ class UsuarioService:
             cur.execute("SELECT * FROM usuarios WHERE rol = 'vendedor' ORDER BY usuario")
             return [Usuario.from_row(fila) for fila in cur.fetchall()]
 
+    def cambiar_nombre(self, usuario_id: int, nombre: str) -> None:
+        with self._db.transaccion() as cur:
+            cur.execute("UPDATE usuarios SET nombre = %s WHERE id = %s", (nombre, usuario_id))
+
     def cambiar_activo(self, usuario_id: int, activo: bool) -> None:
         with self._db.transaccion() as cur:
             cur.execute("UPDATE usuarios SET activo = %s WHERE id = %s", (activo, usuario_id))

@@ -42,6 +42,13 @@ class VendedorService:
         self._auditoria.registrar(admin.id, "vendedor.activo" if activo else "vendedor.desactivado", f"id={vendedor.id}")
         return self._usuarios.buscar_por_id(vendedor.id)
 
+    def cambiar_nombre(self, admin: Usuario, vendedor_id: int, datos: dict) -> Usuario:
+        vendedor = self._buscar_vendedor(vendedor_id)
+        nombre = nombre_persona(datos)
+        self._usuarios.cambiar_nombre(vendedor.id, nombre)
+        self._auditoria.registrar(admin.id, "vendedor.renombrado", f"id={vendedor.id}")
+        return self._usuarios.buscar_por_id(vendedor.id)
+
     def revocar_telefonos(self, admin: Usuario, vendedor_id: int) -> int:
         vendedor = self._buscar_vendedor(vendedor_id)
         revocados = self._dispositivos.revocar_de_usuario(vendedor.id, self._ahora())
