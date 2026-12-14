@@ -24,6 +24,7 @@ from services.auditoria_service import AuditoriaService
 from services.auth_service import AuthService
 from services.comprobante_service import ComprobanteService
 from services.drive_service import crear_cliente
+from services.reporte_drive_service import ReporteDriveService
 from services.cuenta_service import CuentaService
 from services.dispositivo_service import DispositivoService
 from services.precio_service import PrecioService
@@ -58,6 +59,8 @@ def create_app(settings: Settings | None = None, db=None, servicios: dict | None
             cliente_drive = crear_cliente(settings.drive_client_id, settings.drive_client_secret,
                                           settings.drive_refresh_token)
         por_defecto["comprobante_service"] = ComprobanteService(db, cliente_drive)
+        if cliente_drive is not None:
+            por_defecto["reporte_drive_service"] = ReporteDriveService(db, cliente_drive)
     servicios = {**por_defecto, **(servicios or {})}
 
     app = Flask(__name__)

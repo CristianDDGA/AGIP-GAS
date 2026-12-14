@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import timedelta
 
-from flask import Blueprint, Response, current_app, g, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from services.reporte_service import ReporteService
 from utils.hoja_pdf import generar_pdf
@@ -75,3 +75,18 @@ def hojas_pdf():
         mimetype="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
     )
+
+
+@bp.post("/drive")
+@rol_requerido("admin")
+def subir_a_drive():
+    """Sube a Google Drive el PDF de cada día del rango (un archivo por día, en carpetas por año y mes)."""
+    hoy = hoy_ecuador()
+    desde = v.fecha_iso(request.args.get("desde", hoy.isoformat()), "desde")
+    hasta = v.fecha_iso(request.args.get("hasta", hoy.isoformat()), "hasta")
+    if desde > hasta or (hasta - desde).days + 1 > 31:
+        raise datos_invalidos("El rango no es válido (máximo 31 días).")
+    servicio = current_app.extensions.get("reporte_drive_service")
+    if servicio is None:
+        raise datos_invalidos("Google Drive no está configurado en este servidor.")
+    return jsonify({"resultados": servicio.subir_rango(desde, hasta)})
