@@ -9,7 +9,7 @@ services:
     # 1 proceso con 4 hilos: el pool de la base usa como máximo 5 conexiones (Supabase gratis permite 15)
     startCommand: gunicorn wsgi:app --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
     healthCheckPath: /api/salud
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit  # cada cambio que llega a la rama del Blueprint se despliega solo
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
