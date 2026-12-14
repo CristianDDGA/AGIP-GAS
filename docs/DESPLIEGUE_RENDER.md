@@ -14,3 +14,10 @@ Solo se publica el **backend**. La base está en Supabase.
 - **Sin base:** el servicio no arranca sin `DATABASE_URL`, y si la base cae responde 503 con `Retry-After`.
 - **Un solo proceso:** el límite de peticiones vive en memoria. Con más procesos habría que moverlo a la base.
 - **Secretos:** nunca en el repositorio. Las claves de Supabase van al panel de Render.
+
+## Google Drive en Render
+Además de `DATABASE_URL` y `CORS_ORIGINS`, agrega en el panel de Render las variables:
+- `GOOGLE_DRIVE_CLIENT_ID` y `GOOGLE_DRIVE_CLIENT_SECRET` (los mismos de `backend/.env`).
+- `GOOGLE_DRIVE_REFRESH_TOKEN` (el que quedó en `backend/.env` después de `scripts/autorizar_drive.py`).
+
+Con esas tres variables, las fotos y las hojas diarias se suben a la cuenta del administrador.

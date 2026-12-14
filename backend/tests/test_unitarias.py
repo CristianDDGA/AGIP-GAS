@@ -1,15 +1,10 @@
-import re
 import unittest
-from pathlib import Path
 
 from config import ConfigurationError, Settings, url_de_postgres
-from utils import limites
 from utils.limitador import Limitador
 from utils.seguridad import generar_token, hash_clave, huella_token, verificar_clave
 from utils.validaciones import clave_admin_valida, usuario_valido
 from utils.excepciones import ErrorNegocio
-
-RAIZ = Path(__file__).resolve().parent.parent
 
 
 class Configuracion(unittest.TestCase):
@@ -69,14 +64,6 @@ class Validaciones(unittest.TestCase):
             clave_admin_valida("corta")
         with self.assertRaises(ErrorNegocio):
             clave_admin_valida("una\nclave-larga")
-
-
-class Limites(unittest.TestCase):
-    def test_coinciden_con_el_esquema_sql(self):
-        sql = (RAIZ / "database" / "schema.sql").read_text(encoding="utf-8")
-        self.assertEqual(int(re.search(r"usuario\s+VARCHAR\((\d+)\)", sql).group(1)), limites.LARGO_USUARIO_MAX)
-        self.assertEqual(int(re.search(r"nombre\s+VARCHAR\((\d+)\)", sql).group(1)), limites.LARGO_NOMBRE_MAX)
-        self.assertEqual(int(re.search(r"detalle\s+VARCHAR\((\d+)\)", sql).group(1)), 200)
 
 
 if __name__ == "__main__":

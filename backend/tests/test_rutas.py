@@ -2,7 +2,7 @@ import unittest
 
 from app import create_app
 from config import Settings
-from services.sesion_service import SesionService
+from services.auth_service import AuthService
 from tests.fakes import FakeAuditoria, FakeDb, FakeDispositivos, FakeUsuarios
 from utils.autenticacion import rol_requerido
 from utils.excepciones import ServicioNoDisponible
@@ -18,9 +18,9 @@ class Rutas(unittest.TestCase):
         usuarios = FakeUsuarios()
         usuarios.crear("admin", "Administrador", "admin", hash_clave(CLAVE_ADMIN))
         usuarios.crear("vendedor1", "Vendedor", "vendedor", hash_clave(PIN))
-        self.servicio = SesionService(usuarios, FakeDispositivos(), FakeAuditoria())
+        self.servicio = AuthService(usuarios, FakeDispositivos(), FakeAuditoria())
         self.db = FakeDb(disponible=True)
-        self.app = create_app(SETTINGS, db=self.db, sesion_service=self.servicio)
+        self.app = create_app(SETTINGS, db=self.db, servicios={"auth_service": self.servicio})
         self.app.config["TESTING"] = True
         self.cliente = self.app.test_client()
 
@@ -83,7 +83,7 @@ class Rutas(unittest.TestCase):
         self.assertEqual(r.get_json()["error"], "servicio_no_disponible")
 
     def test_error_inesperado_no_filtra_detalles(self):
-        app = create_app(SETTINGS, db=self.db, sesion_service=self.servicio)
+        app = create_app(SETTINGS, db=self.db, servicios={"auth_service": self.servicio})
         app.config["PROPAGATE_EXCEPTIONS"] = False
 
         @app.get("/api/falla")

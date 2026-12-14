@@ -10,7 +10,7 @@ Sistema para registrar la venta diaria de cilindros de gas y generar las hojas d
 | Parte | Estado |
 |---|---|
 | Análisis y diseño | `docs/` |
-| Prototipos navegables | `prototipo/` (abrir los `.html` en el navegador; datos de ejemplo) |
+| Prototipos navegables | Fuera del repositorio: carpeta local `Documents\AGIP-prototipo` (abrir los `.html` en el navegador; datos de ejemplo) |
 | Backend | `backend/` — pasos 1 a 3 de 9: estructura MVC, modelos, migraciones y autenticación |
 | Primer intento con Apps Script | `legacy-apps-script/` (descartado) |
 

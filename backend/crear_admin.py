@@ -11,8 +11,10 @@ import sys
 
 from config import Settings
 from database import Database
-from repositorios import AuditoriaRepo, UsuariosRepo, DispositivosRepo
-from services.sesion_service import SesionService
+from services.auditoria_service import AuditoriaService
+from services.auth_service import AuthService
+from services.dispositivo_service import DispositivoService
+from services.usuario_service import UsuarioService
 from utils.excepciones import ErrorNegocio
 
 
@@ -28,7 +30,7 @@ def main() -> int:
 
     db = Database(Settings.from_env().database_url)
     try:
-        servicio = SesionService(UsuariosRepo(db), DispositivosRepo(db), AuditoriaRepo(db))
+        servicio = AuthService(UsuarioService(db), DispositivoService(db), AuditoriaService(db))
         servicio.crear_admin(args.usuario, clave)
         print(f"Administrador «{args.usuario}» creado.")
         return 0

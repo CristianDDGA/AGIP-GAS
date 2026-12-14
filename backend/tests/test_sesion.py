@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from services.sesion_service import SesionService
+from services.auth_service import AuthService
 from utils.excepciones import ErrorNegocio
 from utils.seguridad import hash_clave
 from tests.fakes import FakeAuditoria, FakeDispositivos, FakeUsuarios
@@ -15,7 +15,7 @@ class Sesiones(unittest.TestCase):
     def setUp(self):
         self.reloj = [AHORA]
         self.usuarios, self.dispositivos, self.auditoria = FakeUsuarios(), FakeDispositivos(), FakeAuditoria()
-        self.servicio = SesionService(self.usuarios, self.dispositivos, self.auditoria, ahora=lambda: self.reloj[0])
+        self.servicio = AuthService(self.usuarios, self.dispositivos, self.auditoria, ahora=lambda: self.reloj[0])
         self.admin = self.usuarios.crear("admin", "Administrador", "admin", hash_clave(CLAVE_ADMIN))
         self.vendedor = self.usuarios.crear("vendedor1", "Vendedor", "vendedor", hash_clave(PIN))
 

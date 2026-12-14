@@ -1,0 +1,791 @@
+{
+  "info": {
+    "name": "AGIP-GAS · API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Pruebas de la API. Ver docs/postman/README.md para el orden y las variables."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000/api"
+    },
+    {
+      "key": "admin_usuario",
+      "value": "admin"
+    },
+    {
+      "key": "admin_clave",
+      "value": ""
+    },
+    {
+      "key": "vendedor_usuario",
+      "value": "vendedor_prueba"
+    },
+    {
+      "key": "vendedor_pin",
+      "value": "654321"
+    },
+    {
+      "key": "sha256_foto",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "vendedor_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 · Preparación (admin)",
+      "description": "Ejecutar primero. Requiere admin_clave en las variables de la colección.",
+      "item": [
+        {
+          "name": "Iniciar sesión admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sesion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{admin_usuario}}\",\n  \"clave\": \"{{admin_clave}}\",\n  \"dispositivo\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('admin entra (200)', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('admin_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta para transferencias",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cuenta",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cuenta"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"banco\": \"Banco de prueba\",\n  \"tipo\": \"Ahorros\",\n  \"numero\": \"1234567890\",\n  \"titular\": \"Negocio de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cuenta creada (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear vendedor de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vendedores",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendedores"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{vendedor_usuario}}\",\n  \"nombre\": \"Vendedor Prueba\",\n  \"pin\": \"{{vendedor_pin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('vendedor creado (201) o ya existe (409)', () => pm.expect([201,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver configuración del teléfono",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/configuracion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "configuracion"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('configuración (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 · Sesiones",
+      "item": [
+        {
+          "name": "Clave incorrecta → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sesion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{admin_usuario}}\",\n  \"clave\": \"clave-mala-999\",\n  \"dispositivo\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 genérico', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error).to.eql('no_autenticado'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Iniciar sesión vendedor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sesion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sesion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"{{vendedor_usuario}}\",\n  \"clave\": \"{{vendedor_pin}}\",\n  \"dispositivo\": \"Postman vendedor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('vendedor entra (200)', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('vendedor_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ruta de administrador con token de vendedor → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vendedores",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendedores"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 sin permiso', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/configuracion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "configuracion"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 sin token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · Ventas (vendedor)",
+      "description": "Antes de ejecutar: 'sha256_foto' = SHA-256 del JPEG que vas a subir (PowerShell: Get-FileHash -Algorithm SHA256 ruta.jpg).",
+      "item": [
+        {
+          "name": "Lote: venta en efectivo (2 tanques) + transferencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 1\n    },\n    {\n      \"id\": \"{{id_transferencia}}\",\n      \"cedula\": \"{{cedula_b}}\",\n      \"cantidad\": 1,\n      \"forma_pago\": \"Transferencia\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 2,\n      \"sha256\": \"{{sha256_foto}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "function esCedula(v){",
+                  "  if(!/^\\d{10}$/.test(v)) return false;",
+                  "  const d = [...v].map(Number);",
+                  "  const prov = parseInt(v.slice(0,2),10);",
+                  "  if(!((prov>=1 && prov<=24) || prov===30) || d[2]>=6) return false;",
+                  "  let s=0;",
+                  "  for(let i=0;i<9;i++){ let p=d[i]*((i%2===0)?2:1); s += p>9 ? p-9 : p; }",
+                  "  return (10 - (s%10))%10 === d[9];",
+                  "}",
+                  "function cedulaValida(){",
+                  "  while(true){",
+                  "    const base = '17' + String(Math.floor(Math.random()*1e7)).padStart(7,'0');",
+                  "    for(let k=0;k<10;k++){ if(esCedula(base+k)) return base+k; }",
+                  "  }",
+                  "}",
+                  "function hoyEcuador(){ return new Date(Date.now()-5*3600*1000).toISOString().slice(0,10); }",
+                  "",
+                  "if(!pm.collectionVariables.get('cedula_a')){",
+                  "  pm.collectionVariables.set('cedula_a', cedulaValida());",
+                  "  pm.collectionVariables.set('cedula_b', cedulaValida());",
+                  "}",
+                  "pm.collectionVariables.set('hoy', hoyEcuador());",
+                  "pm.collectionVariables.set('hoja', String(Math.floor(Math.random()*90000)+1));",
+                  "pm.collectionVariables.set('id_efectivo', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('id_transferencia', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('lote recibido (200)', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().resultados;",
+                  "pm.test('ambas aceptadas', () => { pm.expect(r.map(x => x.estado)).to.eql(['aceptada','aceptada']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Subir foto del comprobante (JPEG)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "image/jpeg"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas/{{id_transferencia}}/comprobante",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas",
+                "{{id_transferencia}}",
+                "comprobante"
+              ]
+            },
+            "description": "En Body elige el archivo JPEG (binary). Debe ser el mismo archivo cuyo SHA-256 enviaste.",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('foto guardada (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Foto distinta → 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "image/jpeg"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas/{{id_transferencia}}/comprobante",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas",
+                "{{id_transferencia}}",
+                "comprobante"
+              ]
+            },
+            "description": "Usa otro JPEG distinto al registrado: debe rechazarse con 400.",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rechazada (400)', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Límite: 3 tanques más a la misma cédula → rechazada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas"
+              ]
+            },
+            "description": "Esa cédula ya tiene 2 tanques hoy; con 3 más pasa de 4.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_exceso}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 3,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 3\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('id_exceso', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rechazada por límite', () => {",
+                  "  const r = pm.response.json().resultados[0];",
+                  "  pm.expect(r.estado).to.eql('rechazada'); pm.expect(r.codigo).to.eql('conflicto'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reenviar la misma venta → duplicada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ventas\": [\n    {\n      \"id\": \"{{id_efectivo}}\",\n      \"cedula\": \"{{cedula_a}}\",\n      \"cantidad\": 2,\n      \"forma_pago\": \"Efectivo\",\n      \"precio_centavos\": 165,\n      \"fecha\": \"{{hoy}}\",\n      \"hoja\": {{hoja}},\n      \"fila\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('duplicada, no se cuenta dos veces', () => pm.expect(pm.response.json().resultados[0].estado).to.eql('duplicada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar ventas de hoy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas?desde={{hoy}}&hasta={{hoy}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas?desde={{hoy}}&hasta={{hoy}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('la venta aparece (200)', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().ventas.length).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anular la venta en efectivo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas/{{id_efectivo}}/anulacion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas",
+                "{{id_efectivo}}",
+                "anulacion"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('anulada', () => pm.expect(pm.response.json().estado).to.eql('anulada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anular otra vez → ya anulada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vendedor_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ventas/{{id_efectivo}}/anulacion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ventas",
+                "{{id_efectivo}}",
+                "anulacion"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ya anulada, sin doble descuento', () => pm.expect(pm.response.json().estado).to.eql('ya_anulada'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 · Reporte (admin)",
+      "item": [
+        {
+          "name": "Descargar CSV de ventas de hoy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reportes/ventas.csv?desde={{hoy}}&hasta={{hoy}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reportes",
+                "ventas.csv?desde={{hoy}}&hasta={{hoy}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('CSV (200)', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

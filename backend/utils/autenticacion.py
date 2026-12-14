@@ -6,7 +6,6 @@ from functools import wraps
 from flask import current_app, g, request
 
 from utils.excepciones import no_autenticado, sin_permiso
-from services.sesion_service import SesionService
 
 
 def token_requerido(vista):
@@ -15,7 +14,7 @@ def token_requerido(vista):
         encabezado = request.headers.get("Authorization", "")
         if not encabezado.startswith("Bearer "):
             raise no_autenticado()
-        servicio: SesionService = current_app.extensions["sesion_service"]
+        servicio = current_app.extensions["auth_service"]
         g.usuario, g.dispositivo = servicio.validar(encabezado[len("Bearer "):].strip())
         return vista(*args, **kwargs)
 

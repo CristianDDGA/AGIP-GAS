@@ -6,11 +6,16 @@
 | Parte | Estado |
 |---|---|
 | Análisis, diseño de interacción y arquitectura | Hechos (`docs/01`, `02`, `03`) |
-| Prototipos de la app móvil y del panel web | Hechos y aprobados (`prototipo/`) |
-| Backend Flask (MVC) | **Pasos 1 a 3 de 9**: estructura, configuración, modelos, migraciones, autenticación, 42 pruebas |
-| Autenticación y roles | **Paso 3 hecho** (sesión de administrador y vendedor, bloqueo, límites, CORS, `crear-admin`; 39 pruebas) |
-| Ventas y sincronización | **Siguiente: paso 4** |
-| Precio/cuenta/vendedores, panel web real, Google Drive, despliegue, app Flutter | Pendientes (lista en `docs/03`, sección 10) |
+| Prototipos de la app móvil y del panel web | Hechos y aprobados. Fuera del repositorio: carpeta local `Documents\AGIP-prototipo` |
+| Backend Flask (solo API) | **Completo en `develop`**: sesiones, precios, cuentas, vendedores, ventas (con anulaciones en lote), comprobantes, reportes CSV y PDF, y Google Drive. Ver `backend/README.md` |
+| Pruebas | 76 con base falsa, más `scripts/prueba_concurrencia.py` y `scripts/prueba_flujo.py` contra Supabase |
+| Colección de Postman | `docs/postman/` |
+| Google Drive (fotos y hojas diarias) | **Hecho**: fotos de comprobantes y un PDF por día, en carpetas por año y mes |
+| Despliegue en Render | **Pendiente**: `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos; falta crear el servicio |
+| App Flutter (vendedor y administrador) | **Pendiente**: el próximo paso del frente |
+| Modo sin internet | **Pendiente**: se diseña junto con la app |
+
+Diseño actual del backend: `docs/03-arquitectura-backend.md`. El diseño de autenticación del paso 3 (`docs/04`) está implementado; lo que cambió está en `backend/README.md`.
 
 ## 2. Decisiones ya tomadas (no volver a discutirlas sin motivo)
 - **Negocio:** la app registra cédula + cantidad (1 a 4 tanques) + forma de pago. Sin nombres, dirección, IVA ni factura. Precio oficial parametrizado (hoy **USD 1.65**); lo cambia solo el administrador. Hojas de 20 filas; la venta 21 abre otra hoja. Las ventas no se editan ni se borran: se **anulan**.
