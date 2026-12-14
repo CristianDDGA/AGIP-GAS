@@ -7,6 +7,7 @@ import 'package:agip_app/utils/dinero.dart';
 
 Venta _venta({required int hoja, required int fila, bool anulada = false}) => Venta(
       id: 'x$hoja-$fila',
+      vendedorId: 1,
       fechaVenta: '2026-12-14',
       cedula: '1712340007',
       hoja: hoja,

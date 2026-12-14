@@ -20,8 +20,28 @@ class ApiClient {
   Future<Map<String, dynamic>> post(String ruta, {Map<String, dynamic>? cuerpo, String? token}) =>
       _enviar('POST', ruta, cuerpo: cuerpo, token: token);
 
+  Future<Map<String, dynamic>> put(String ruta, {Map<String, dynamic>? cuerpo, String? token}) =>
+      _enviar('PUT', ruta, cuerpo: cuerpo, token: token);
+
   Future<Map<String, dynamic>> delete(String ruta, {String? token}) =>
       _enviar('DELETE', ruta, token: token);
+
+  /// Descarga un archivo binario (CSV o PDF) con el token del usuario.
+  Future<http.Response> getArchivo(String ruta, {String? token}) async {
+    final uri = Uri.parse('$baseUrl$ruta');
+    final cabeceras = <String, String>{if (token != null) 'Authorization': 'Bearer $token'};
+    try {
+      final respuesta = await _cliente.get(uri, headers: cabeceras).timeout(tiempoEsperaApi);
+      if (respuesta.statusCode >= 400) _leer(respuesta); // lanza el error con su mensaje
+      return respuesta;
+    } on TimeoutException {
+      throw const ApiException(codigo: 'tiempo_agotado', mensaje: 'El servidor tardó demasiado. Intenta de nuevo.');
+    } on SocketException {
+      throw const ApiException(codigo: 'sin_conexion', mensaje: 'No hay conexión con el servidor.');
+    } on http.ClientException {
+      throw const ApiException(codigo: 'sin_conexion', mensaje: 'No se pudo conectar con el servidor.');
+    }
+  }
 
   /// Envía bytes crudos (la foto del comprobante) con el tipo de contenido indicado.
   Future<Map<String, dynamic>> putBytes(
@@ -69,6 +89,8 @@ class ApiClient {
         respuesta = await _cliente.get(uri, headers: cabeceras).timeout(tiempoEsperaApi);
       } else if (metodo == 'DELETE') {
         respuesta = await _cliente.delete(uri, headers: cabeceras).timeout(tiempoEsperaApi);
+      } else if (metodo == 'PUT') {
+        respuesta = await _cliente.put(uri, headers: cabeceras, body: codificado).timeout(tiempoEsperaApi);
       } else {
         respuesta = await _cliente
             .post(uri, headers: cabeceras, body: codificado)

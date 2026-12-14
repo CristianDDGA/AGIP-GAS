@@ -3,6 +3,7 @@ class Venta {
   const Venta({
     required this.id,
     required this.fechaVenta,
+    required this.vendedorId,
     required this.cedula,
     required this.hoja,
     required this.fila,
@@ -16,6 +17,7 @@ class Venta {
 
   final String id;
   final String fechaVenta;
+  final int vendedorId;
   final String cedula;
   final int hoja;
   final int fila;
@@ -29,6 +31,7 @@ class Venta {
   factory Venta.desdeJson(Map<String, dynamic> json) => Venta(
         id: json['id'] as String,
         fechaVenta: json['fecha_venta'] as String,
+        vendedorId: json['vendedor_id'] as int,
         cedula: json['cedula'] as String,
         hoja: json['hoja'] as int,
         fila: json['fila'] as int,
