@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../models/venta.dart';
-import '../../services/ventas_service.dart';
 import '../../utils/dinero.dart';
 import '../../utils/vendedor_tema.dart';
 
@@ -15,9 +14,10 @@ const _filasPorHoja = 20;
 
 /// Inicio del vendedor: lo vendido hoy, la hoja que sigue y las últimas filas.
 class InicioVendedorPage extends ConsumerWidget {
-  const InicioVendedorPage({super.key, required this.alVender});
+  const InicioVendedorPage({super.key, required this.alVender, required this.alImprimir});
 
   final VoidCallback alVender;
+  final VoidCallback alImprimir;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,7 +53,7 @@ class InicioVendedorPage extends ConsumerWidget {
                 ),
               ],
             ),
-            data: (lista) => _Contenido(ventas: lista, precio: precio, alVender: alVender),
+            data: (lista) => _Contenido(ventas: lista, precio: precio, alVender: alVender, alImprimir: alImprimir),
           ),
         ],
       ),
@@ -62,11 +62,12 @@ class InicioVendedorPage extends ConsumerWidget {
 }
 
 class _Contenido extends StatelessWidget {
-  const _Contenido({required this.ventas, required this.precio, required this.alVender});
+  const _Contenido({required this.ventas, required this.precio, required this.alVender, required this.alImprimir});
 
   final List<Venta> ventas;
   final int? precio;
   final VoidCallback alVender;
+  final VoidCallback alImprimir;
 
   @override
   Widget build(BuildContext context) {
@@ -84,32 +85,55 @@ class _Contenido extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              colors: [VendedorTema.rojo, VendedorTema.rojoOscuro],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
             children: [
-              const Text('Vendido hoy', style: TextStyle(color: Colors.white, fontSize: 13)),
-              Text(formatoDolares(total),
-                  style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
-              Text('$tanques tanque(s)', style: const TextStyle(color: Colors.white, fontSize: 13)),
-              if (precio != null) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                  child: Text('Precio oficial: ${formatoDolares(precio!)} por tanque',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [VendedorTema.rojo, VendedorTema.rojoOscuro],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
-              ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Vendido hoy', style: TextStyle(color: Colors.white, fontSize: 13)),
+                    Text(formatoDolares(total),
+                        style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+                    Text('$tanques tanque(s)', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                    if (precio != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                        child: Text('Precio oficial ${formatoDolares(precio!)}',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              // Aro amarillo decorativo, encima del fondo rojo, como en el prototipo.
+              Positioned(
+                right: -40,
+                bottom: -90,
+                child: Opacity(
+                  opacity: 0.9,
+                  child: Container(
+                    width: 170,
+                    height: 170,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: VendedorTema.amarillo, width: 16),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -135,7 +159,7 @@ class _Contenido extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(color: const Color(0xFFF0EEF2), borderRadius: BorderRadius.circular(20)),
-                    child: Text('$ocupadas de $_filasPorHoja filas', style: const TextStyle(fontSize: 13)),
+                    child: Text('$ocupadas / $_filasPorHoja', style: const TextStyle(fontSize: 13)),
                   ),
                 ],
               ),
@@ -162,6 +186,12 @@ class _Contenido extends StatelessWidget {
                 onPressed: alVender,
                 icon: const Icon(Icons.add),
                 label: const Text('Nueva venta'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: alImprimir,
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Ver hoja para imprimir'),
               ),
             ],
           ),
