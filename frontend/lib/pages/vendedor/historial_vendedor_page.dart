@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../models/venta.dart';
 import '../../services/api_exception.dart';
@@ -24,7 +23,6 @@ class HistorialVendedorPage extends ConsumerStatefulWidget {
 class _HistorialVendedorPageState extends ConsumerState<HistorialVendedorPage> {
   late DateTime _desde;
   late DateTime _hasta;
-  late Future<List<Venta>> _ventas;
 
   @override
   void initState() {
@@ -32,12 +30,6 @@ class _HistorialVendedorPageState extends ConsumerState<HistorialVendedorPage> {
     final hoy = DateTime.now();
     _hasta = DateTime(hoy.year, hoy.month, hoy.day);
     _desde = _hasta.subtract(const Duration(days: 6));
-    _ventas = _cargar();
-  }
-
-  Future<List<Venta>> _cargar() {
-    final token = ref.read(sesionProvider).value!.token;
-    return ref.read(ventasServiceProvider).ventasEntre(token, _iso(_desde), _iso(_hasta));
   }
 
   Future<void> _elegir(bool inicio) async {
@@ -56,7 +48,6 @@ class _HistorialVendedorPageState extends ConsumerState<HistorialVendedorPage> {
         _hasta = elegida;
         if (_desde.isAfter(_hasta)) _desde = _hasta;
       }
-      _ventas = _cargar();
     });
   }
 
@@ -78,7 +69,8 @@ class _HistorialVendedorPageState extends ConsumerState<HistorialVendedorPage> {
         ),
         const SizedBox(height: 12),
         FutureBuilder<List<Venta>>(
-          future: _ventas,
+          // El provider se vuelve a pedir al cambiar de pestaña, así se ven las ventas nuevas o anuladas.
+          future: ref.watch(ventasEntreProvider((_iso(_desde), _iso(_hasta))).future),
           builder: (context, instantanea) {
             if (instantanea.connectionState != ConnectionState.done) {
               return const Padding(

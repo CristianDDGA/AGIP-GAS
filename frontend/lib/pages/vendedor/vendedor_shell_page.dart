@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../controllers/sesion_controller.dart';
+import '../../controllers/ventas_controller.dart';
 import 'historial_vendedor_page.dart';
 import 'imprimir_vendedor_page.dart';
 import 'inicio_vendedor_page.dart';
@@ -18,12 +19,30 @@ class VendedorShellPage extends ConsumerStatefulWidget {
 class _VendedorShellPageState extends ConsumerState<VendedorShellPage> {
   int _indice = 0;
 
+  /// Cambia de pestaña y recarga las ventas: las pestañas quedan montadas y verían datos viejos.
+  void _irA(int i) {
+    ref.invalidate(ventasHoyProvider);
+    ref.invalidate(ventasEntreProvider);
+    setState(() => _indice = i);
+  }
+
   @override
   Widget build(BuildContext context) {
     final nombre = ref.watch(sesionProvider).value?.nombre ?? '';
     return Scaffold(
       appBar: AppBar(
-        title: Image.asset('assets/vepagas.png', height: 34),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(image: AssetImage('assets/logo_marca.png'), height: 40),
+              SizedBox(width: 9),
+              Image(image: AssetImage('assets/logo_nombre.png'), height: 15),
+            ],
+          ),
+        ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(3),
           child: ColoredBox(color: Color(0xFFF8D818), child: SizedBox(height: 3, width: double.infinity)),
@@ -63,15 +82,18 @@ class _VendedorShellPageState extends ConsumerState<VendedorShellPage> {
       body: IndexedStack(
         index: _indice,
         children: [
-          InicioVendedorPage(alVender: () => setState(() => _indice = 1)),
-          NuevaVentaPage(alVolverInicio: () => setState(() => _indice = 0)),
+          InicioVendedorPage(
+            alVender: () => _irA(1),
+            alImprimir: () => _irA(2),
+          ),
+          NuevaVentaPage(alVolverInicio: () => _irA(0)),
           const ImprimirVendedorPage(),
           const HistorialVendedorPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indice,
-        onDestinationSelected: (i) => setState(() => _indice = i),
+        onDestinationSelected: _irA,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
           NavigationDestination(
