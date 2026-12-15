@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/configuracion.dart';
 import '../models/venta.dart';
 import 'api_client.dart';
@@ -28,10 +30,25 @@ class VentasService {
   }
 
   /// Ventas del vendedor en un día (fechas en AAAA-MM-DD).
-  Future<List<Venta>> ventasDelDia(String token, String fecha) async {
-    final datos = await _api.get('/ventas?desde=$fecha&hasta=$fecha&limite=500', token: token);
+  Future<List<Venta>> ventasDelDia(String token, String fecha) => ventasEntre(token, fecha, fecha);
+
+  /// Ventas del vendedor entre dos fechas (AAAA-MM-DD), incluidas las anuladas.
+  Future<List<Venta>> ventasEntre(String token, String desde, String hasta) async {
+    final datos = await _api.get('/ventas?desde=$desde&hasta=$hasta&limite=500', token: token);
     final lista = datos['ventas'] as List<dynamic>;
     return lista.map((v) => Venta.desdeJson(v as Map<String, dynamic>)).toList();
+  }
+
+  /// PDF de las hojas del vendedor en un rango (solo sus ventas).
+  Future<Uint8List> hojasPdf(String token, String desde, String hasta) async {
+    final respuesta = await _api.getArchivo('/reportes/hojas.pdf?desde=$desde&hasta=$hasta', token: token);
+    return respuesta.bodyBytes;
+  }
+
+  /// Anula una venta propia. Devuelve 'anulada' o 'ya_anulada'.
+  Future<String> anular(String token, String ventaId) async {
+    final datos = await _api.post('/ventas/$ventaId/anulacion', token: token);
+    return datos['estado'] as String? ?? '';
   }
 
   Future<List<ResultadoVenta>> enviarLote(String token, List<Map<String, dynamic>> ventas) async {

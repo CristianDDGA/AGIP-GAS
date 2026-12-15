@@ -1,95 +1,252 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../models/venta.dart';
+import '../../services/ventas_service.dart';
 import '../../utils/dinero.dart';
+import '../../utils/vendedor_tema.dart';
 
-/// Inicio del vendedor: lo vendido hoy y el botón de nueva venta.
+const _diasSemana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const _meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+    'octubre', 'noviembre', 'diciembre'];
+const _filasPorHoja = 20;
+
+/// Inicio del vendedor: lo vendido hoy, la hoja que sigue y las últimas filas.
 class InicioVendedorPage extends ConsumerWidget {
-  const InicioVendedorPage({super.key});
+  const InicioVendedorPage({super.key, required this.alVender});
+
+  final VoidCallback alVender;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final nombre = ref.watch(sesionProvider).value?.nombre ?? '';
     final ventas = ref.watch(ventasHoyProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('VEPAGAS'),
-        actions: [
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(sesionProvider.notifier).cerrar(),
+    final precio = ref.watch(configuracionProvider).value?.precioCentavos;
+    final ahora = DateTime.now();
+    final fechaLarga = '${_diasSemana[ahora.weekday - 1]} ${ahora.day} de ${_meses[ahora.month - 1]}';
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(ventasHoyProvider);
+        await ref.read(ventasHoyProvider.future);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Hola, $nombre', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          Text(fechaLarga, style: const TextStyle(color: VendedorTema.mutado, fontSize: 13)),
+          const SizedBox(height: 14),
+          ventas.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => Column(
+              children: [
+                Text(error.toString(), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(ventasHoyProvider),
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+            data: (lista) => _Contenido(ventas: lista, precio: precio, alVender: alVender),
           ),
         ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.refresh(ventasHoyProvider.future),
-        child: ventas.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => ListView(
-            children: [
-              const SizedBox(height: 80),
-              Center(child: Text(error.toString(), textAlign: TextAlign.center)),
-              const SizedBox(height: 12),
-              Center(child: OutlinedButton(
-                onPressed: () => ref.invalidate(ventasHoyProvider),
-                child: const Text('Reintentar'),
-              )),
-            ],
-          ),
-          data: (lista) => _Contenido(ventas: lista),
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/venta/nueva'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva venta'),
       ),
     );
   }
 }
 
 class _Contenido extends StatelessWidget {
-  const _Contenido({required this.ventas});
+  const _Contenido({required this.ventas, required this.precio, required this.alVender});
 
   final List<Venta> ventas;
+  final int? precio;
+  final VoidCallback alVender;
 
   @override
   Widget build(BuildContext context) {
     final vigentes = ventas.where((v) => !v.anulada).toList();
-    final total = vigentes.fold<int>(0, (suma, v) => suma + v.totalCentavos);
-    final tanques = vigentes.fold<int>(0, (suma, v) => suma + v.cantidad);
+    final total = vigentes.fold<int>(0, (s, v) => s + v.totalCentavos);
+    final tanques = vigentes.fold<int>(0, (s, v) => s + v.cantidad);
     final efectivo = vigentes.where((v) => v.formaPago == 'Efectivo').fold<int>(0, (s, v) => s + v.totalCentavos);
     final transferencia = total - efectivo;
-    final tema = Theme.of(context).textTheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final hojaActual = ventas.isEmpty ? 1 : ventas.map((v) => v.hoja).reduce((a, b) => a > b ? a : b);
+    final deLaHoja = ventas.where((v) => v.hoja == hojaActual).toList()..sort((a, b) => b.fila.compareTo(a.fila));
+    final ocupadas = deLaHoja.length;
+    final recientes = deLaHoja.take(5).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Vendido hoy', style: tema.titleMedium),
-        Text(formatoDolares(total), style: tema.displaySmall),
-        const SizedBox(height: 8),
-        Text('$tanques tanques · Efectivo ${formatoDolares(efectivo)} · Transferencia ${formatoDolares(transferencia)}'),
-        const SizedBox(height: 24),
-        Text('Ventas de hoy', style: tema.titleMedium),
-        const SizedBox(height: 8),
-        if (ventas.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Text('Todavía no hay ventas hoy. Pulsa "Nueva venta" para empezar.'),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              colors: [VendedorTema.rojo, VendedorTema.rojoOscuro],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
-        for (final v in ventas)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Hoja ${v.hoja} · fila ${v.fila} · ${v.cedula}',
-                style: v.anulada ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
-            subtitle: Text('${v.cantidad} tanque(s) · ${v.formaPago}${v.anulada ? ' · ANULADA' : ''}'),
-            trailing: Text(formatoDolares(v.totalCentavos)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Vendido hoy', style: TextStyle(color: Colors.white, fontSize: 13)),
+              Text(formatoDolares(total),
+                  style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+              Text('$tanques tanque(s)', style: const TextStyle(color: Colors.white, fontSize: 13)),
+              if (precio != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                  child: Text('Precio oficial: ${formatoDolares(precio!)} por tanque',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ],
           ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _Dato(titulo: 'Efectivo', valor: formatoDolares(efectivo), icono: Icons.payments_outlined)),
+            const SizedBox(width: 12),
+            Expanded(child: _Dato(titulo: 'Transferencia', valor: formatoDolares(transferencia), icono: Icons.account_balance_outlined)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Tarjeta(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Hoja Nro. $hojaActual',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFF0EEF2), borderRadius: BorderRadius.circular(20)),
+                    child: Text('$ocupadas de $_filasPorHoja filas', style: const TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: ocupadas / _filasPorHoja,
+                  minHeight: 10,
+                  backgroundColor: const Color(0xFFECE9EE),
+                  color: VendedorTema.amarillo,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (recientes.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('Todavía no hay ventas hoy.', textAlign: TextAlign.center,
+                      style: TextStyle(color: VendedorTema.mutado)),
+                ),
+              for (final v in recientes) _FilaVenta(venta: v),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: alVender,
+                icon: const Icon(Icons.add),
+                label: const Text('Nueva venta'),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  const _Dato({required this.titulo, required this.valor, required this.icono});
+
+  final String titulo;
+  final String valor;
+  final IconData icono;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tarjeta(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: const Color(0xFFFDF3B8), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icono, color: VendedorTema.tinta),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo, style: const TextStyle(color: VendedorTema.mutado, fontSize: 12)),
+                Text(valor, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilaVenta extends StatelessWidget {
+  const _FilaVenta({required this.venta});
+
+  final Venta venta;
+
+  @override
+  Widget build(BuildContext context) {
+    final anulada = venta.anulada;
+    final estilo = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+      color: anulada ? VendedorTema.error : VendedorTema.tinta,
+      decoration: anulada ? TextDecoration.lineThrough : null,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: VendedorTema.tinta, borderRadius: BorderRadius.circular(10)),
+            child: Text('${venta.fila}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(venta.cedula, style: estilo),
+                Text(
+                  '${venta.cantidad} tanque(s) · ${venta.formaPago}${anulada ? ' · ANULADA' : ''}',
+                  style: const TextStyle(color: VendedorTema.mutado, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Text(formatoDolares(venta.totalCentavos), style: estilo),
+        ],
+      ),
     );
   }
 }
