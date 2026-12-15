@@ -25,4 +25,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/vepagas.png
+    - assets/logo_marca.png
+    - assets/logo_nombre.png
