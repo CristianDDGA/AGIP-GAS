@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config/app_router.dart';
+import 'utils/vendedor_tema.dart';
 
 void main() {
   runApp(const ProviderScope(child: AgipApp()));
@@ -15,10 +16,7 @@ class AgipApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'VEPAGAS',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC62828)),
-        useMaterial3: true,
-      ),
+      theme: VendedorTema.tema(),
       routerConfig: ref.watch(routerProvider),
     );
   }

@@ -12,7 +12,8 @@ class ReporteService:
     def __init__(self, db: Database):
         self._db = db
 
-    def hojas(self, desde: date, hasta: date) -> list[HojaImpresa]:
+    def hojas(self, desde: date, hasta: date, vendedor_id: int | None = None) -> list[HojaImpresa]:
+        """Hojas del rango. Con `vendedor_id`, solo las de ese vendedor (lo usa el vendedor para imprimir las suyas)."""
         with self._db.transaccion() as cur:
             cur.execute(
                 "SELECT r.fecha, r.vendedor_id, u.nombre AS vendedor, r.hoja, r.fila, r.cedula, r.tanques, "
@@ -20,10 +21,10 @@ class ReporteService:
                 "FROM registros_diarios r "
                 "JOIN usuarios u ON u.id = r.vendedor_id "
                 "LEFT JOIN ventas v ON v.registro_id = r.id "
-                "WHERE r.fecha BETWEEN %s AND %s "
+                "WHERE r.fecha BETWEEN %s AND %s AND (%s::bigint IS NULL OR r.vendedor_id = %s) "
                 "GROUP BY r.id, u.nombre "
                 "ORDER BY r.fecha, r.vendedor_id, r.hoja, r.fila",
-                (desde, hasta),
+                (desde, hasta, vendedor_id, vendedor_id),
             )
             filas = cur.fetchall()
         return agrupar_hojas(filas)

@@ -30,9 +30,9 @@ void main() {
   });
 
   test('montos en centavos a texto', () {
-    expect(formatoDolares(165), 'USD 1.65');
-    expect(formatoDolares(330), 'USD 3.30');
-    expect(formatoDolares(5), 'USD 0.05');
+    expect(formatoDolares(165), '\$1.65');
+    expect(formatoDolares(330), '\$3.30');
+    expect(formatoDolares(5), '\$0.05');
   });
 
   test('la primera venta del día es hoja 1, fila 1', () {

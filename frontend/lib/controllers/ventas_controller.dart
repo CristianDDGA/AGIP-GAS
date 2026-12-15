@@ -18,6 +18,11 @@ final configuracionProvider = FutureProvider.autoDispose<Configuracion>((ref) {
   return ref.watch(ventasServiceProvider).configuracion(_tokenActual(ref));
 });
 
+/// Ventas del vendedor entre dos fechas (AAAA-MM-DD), para contar lo que se imprime.
+final ventasEntreProvider = FutureProvider.autoDispose.family<List<Venta>, (String, String)>((ref, rango) {
+  return ref.watch(ventasServiceProvider).ventasEntre(_tokenActual(ref), rango.$1, rango.$2);
+});
+
 /// Ventas del vendedor de hoy. Se recalcula al invalidarlo, por ejemplo después de guardar.
 final ventasHoyProvider = FutureProvider.autoDispose<List<Venta>>((ref) {
   final ahora = DateTime.now();

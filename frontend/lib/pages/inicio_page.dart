@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../controllers/sesion_controller.dart';
 import '../utils/admin_tema.dart';
 import 'admin/admin_shell_page.dart';
-import 'vendedor/inicio_vendedor_page.dart';
+import 'vendedor/vendedor_shell_page.dart';
 
 /// Pantalla de inicio. Las funciones de venta y de administración se agregan en los siguientes pasos.
 class InicioPage extends ConsumerWidget {
@@ -13,7 +13,7 @@ class InicioPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sesion = ref.watch(sesionProvider).value;
-    if (sesion != null && sesion.esVendedor) return const InicioVendedorPage();
+    if (sesion != null && sesion.esVendedor) return const VendedorShellPage();
     if (sesion != null && sesion.esAdmin) {
       return Theme(data: AdminTema.tema(Theme.of(context)), child: const AdminShellPage());
     }

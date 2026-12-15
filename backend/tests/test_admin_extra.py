@@ -1,6 +1,7 @@
 """Rutas del administrador: historial de precios, renombrar vendedor y fotos de comprobantes."""
 import unittest
 import uuid
+from unittest import mock
 
 from app import create_app
 from config import Settings
@@ -113,6 +114,30 @@ class AdminExtra(unittest.TestCase):
                                           headers=self.cabecera("vendedor1", PIN)).status_code, 403)
         self.assertEqual(self.cliente.put("/api/vendedores/1", json={"nombre": "Ana"},
                                           headers=self.cabecera("admin", CLAVE_ADMIN)).status_code, 404)
+
+
+class PdfVendedor(unittest.TestCase):
+    """El vendedor imprime solo sus hojas; el administrador, todas."""
+
+    setUp = AdminExtra.setUp
+    cabecera = AdminExtra.cabecera
+
+    def test_vendedor_pide_solo_sus_hojas(self):
+        with mock.patch("services.reporte_service.ReporteService.hojas", return_value=[]) as hojas, \
+                mock.patch("routes.reportes_routes.generar_pdf", return_value=b"%PDF-1.4"):
+            r = self.cliente.get("/api/reportes/hojas.pdf?desde=2026-12-01&hasta=2026-12-14",
+                                 headers=self.cabecera("vendedor1", PIN))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.mimetype, "application/pdf")
+        self.assertEqual(hojas.call_args.args[2], 2)  # id del vendedor1
+
+    def test_admin_pide_todas_las_hojas(self):
+        with mock.patch("services.reporte_service.ReporteService.hojas", return_value=[]) as hojas, \
+                mock.patch("routes.reportes_routes.generar_pdf", return_value=b"%PDF-1.4"):
+            r = self.cliente.get("/api/reportes/hojas.pdf?desde=2026-12-01&hasta=2026-12-14",
+                                 headers=self.cabecera("admin", CLAVE_ADMIN))
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(hojas.call_args.args[2])
 
 
 if __name__ == "__main__":
