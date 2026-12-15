@@ -60,15 +60,17 @@ def ventas_csv():
 
 
 @bp.get("/hojas.pdf")
-@rol_requerido("admin")
+@rol_requerido("admin", "vendedor")
 def hojas_pdf():
-    """Hojas de registro en PDF, sobre la plantilla oficial: una página por hoja."""
+    """Hojas de registro en PDF, sobre la plantilla oficial: una página por hoja.
+    El administrador ve todas; el vendedor, solo las suyas."""
     hoy = hoy_ecuador()
     desde = v.fecha_iso(request.args.get("desde", hoy.isoformat()), "desde")
     hasta = v.fecha_iso(request.args.get("hasta", hoy.isoformat()), "hasta")
     if desde > hasta or (hasta - desde).days > 62:
         raise datos_invalidos("El rango de fechas no es válido (máximo dos meses para las hojas).")
-    hojas = ReporteService(current_app.extensions["db"]).hojas(desde, hasta)
+    solo_de = None if g.usuario.rol == "admin" else g.usuario.id
+    hojas = ReporteService(current_app.extensions["db"]).hojas(desde, hasta, solo_de)
     nombre = f"hojas_{desde.isoformat()}_{hasta.isoformat()}.pdf"
     return Response(
         generar_pdf(hojas),
