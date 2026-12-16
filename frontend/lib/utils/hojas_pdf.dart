@@ -79,9 +79,9 @@ pw.Page _pagina(pw.ImageProvider fondo, PdfPageFormat formato, _Hoja? hoja) {
 
   if (hoja != null) {
     cuadros.add(_texto(118, 150, 77, _fechaDdMmAaaa(hoja.fecha)));
-    for (var i = 0; i < hoja.filas.length && i < _filas; i++) {
-      final venta = hoja.filas[i];
-      final y = _centroFila(i + 1);
+    for (final venta in hoja.filas) {
+      if (venta.fila < 1 || venta.fila > _filas) continue;
+      final y = _centroFila(venta.fila);
       final unitario = venta.cantidad == 0 ? 0 : venta.totalCentavos ~/ venta.cantidad;
       cuadros.add(_celda(_colCedula, y, venta.cedula));
       cuadros.add(_celda(_colCantidad, y, '${venta.cantidad}'));

@@ -75,11 +75,33 @@ class VentaService:
                 409,
             ) from None
 
+    def _quitar_de_la_hoja(self, cur, registro: dict) -> None:
+        """La línea anulada sale de la hoja y las filas siguientes suben una posición, sin huecos.
+
+        Se bloquea toda la hoja del día y se suben las filas en orden (de la más baja a la más alta),
+        así cada fila ocupa el lugar que acaba de quedar libre.
+        """
+        if registro["fila"] is None:
+            return
+        cur.execute(
+            "SELECT id, fila FROM registros_diarios WHERE vendedor_id = %s AND fecha = %s AND hoja = %s "
+            "AND fila IS NOT NULL FOR UPDATE",
+            (registro["vendedor_id"], registro["fecha"], registro["hoja"]),
+        )
+        posteriores = [f for f in cur.fetchall() if f["fila"] > registro["fila"]]
+        cur.execute("UPDATE registros_diarios SET fila_original = fila, fila = NULL WHERE id = %s",
+                    (registro["id"],))
+        for fila in sorted(posteriores, key=lambda f: f["fila"]):
+            cur.execute("UPDATE registros_diarios SET fila = fila - 1 WHERE id = %s", (fila["id"],))
+
     def _sumar_tanques(self, cur, vendedor_id: int, venta: dict) -> int:
         cur.execute(
             "INSERT INTO registros_diarios (cedula, fecha, tanques, vendedor_id, hoja, fila) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
-            "ON CONFLICT (cedula, fecha) DO UPDATE SET tanques = registros_diarios.tanques + EXCLUDED.tanques "
+            "ON CONFLICT (cedula, fecha) DO UPDATE SET tanques = registros_diarios.tanques + EXCLUDED.tanques, "
+            "hoja = CASE WHEN registros_diarios.fila IS NULL THEN EXCLUDED.hoja ELSE registros_diarios.hoja END, "
+            "fila_original = CASE WHEN registros_diarios.fila IS NULL THEN NULL ELSE registros_diarios.fila_original END, "
+            "fila = COALESCE(registros_diarios.fila, EXCLUDED.fila) "
             "WHERE registros_diarios.tanques + EXCLUDED.tanques <= %s "
             "RETURNING id",
             (venta["cedula"], venta["fecha"], venta["cantidad"], vendedor_id, venta["hoja"], venta["fila"],
@@ -142,7 +164,8 @@ class VentaService:
         with self._db.transaccion() as cur:
             cur.execute(
                 "SELECT v.id, v.fecha_venta, v.vendedor_id, v.cantidad, v.precio_centavos, v.total_centavos, "
-                "v.forma_pago, v.anulada_en, v.requiere_revision, r.cedula, r.hoja, r.fila "
+                "v.forma_pago, v.anulada_en, v.requiere_revision, r.cedula, r.hoja, "
+                "COALESCE(r.fila, r.fila_original) AS fila "
                 "FROM ventas v JOIN registros_diarios r ON r.id = v.registro_id "
                 "WHERE v.fecha_venta BETWEEN %s AND %s AND (%s::bigint IS NULL OR v.vendedor_id = %s) "
                 "ORDER BY v.recibida_en DESC LIMIT %s",
@@ -179,7 +202,9 @@ class VentaService:
             # Una venta ajena responde igual que una inexistente: no se revela que existe
             if base is None or (usuario.rol != "admin" and base["vendedor_id"] != usuario.id):
                 raise ErrorNegocio("no_encontrado", "Venta no encontrada", 404)
-            cur.execute("SELECT id FROM registros_diarios WHERE id = %s FOR UPDATE", (base["registro_id"],))
+            cur.execute("SELECT id, hoja, fecha, fila, vendedor_id FROM registros_diarios WHERE id = %s FOR UPDATE",
+                        (base["registro_id"],))
+            registro = cur.fetchone()
             cur.execute(
                 "UPDATE ventas SET anulada_en = now() WHERE id = %s AND anulada_en IS NULL RETURNING cantidad",
                 (venta_id,),
@@ -187,8 +212,10 @@ class VentaService:
             anulada = cur.fetchone()
             if anulada is None:
                 return "ya_anulada"
-            cur.execute("UPDATE registros_diarios SET tanques = tanques - %s WHERE id = %s",
+            cur.execute("UPDATE registros_diarios SET tanques = tanques - %s WHERE id = %s RETURNING tanques",
                         (anulada["cantidad"], base["registro_id"]))
+            if cur.fetchone()["tanques"] == 0:
+                self._quitar_de_la_hoja(cur, registro)
         self._auditoria.registrar(usuario.id, "venta.anulada", venta_id)
         return "anulada"
 

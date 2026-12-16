@@ -58,12 +58,15 @@ class RepositorioVentas {
   /// Envía lo pendiente y actualiza la copia del servidor. Devuelve false si no hubo conexión.
   /// No lanza errores de red: el vendedor no tiene que hacer nada; se reintentará después.
   Future<bool> sincronizar(String token) async {
-    var conectado = true;
+    // Primero las anulaciones de ventas que ya están en el servidor: al anular, las filas siguientes
+    // suben, y así los números que se envían después ya están bien.
+    var conectado = await _enviarAnulaciones(token);
 
     // 1. Ventas nuevas, en lotes. Cada una lleva su id, así que reenviarla no la duplica.
     // Si una choca con una fila que ya ocupó otro teléfono, gana la que llegó primero: a esta
     // se le asigna la siguiente fila libre, se reenvía y se avisa al vendedor.
     for (var intento = 0; conectado && intento < 3; intento++) {
+      // Se envía el número que el vendedor vio al registrar la venta.
       final pendientes = await _almacen.leer((d) => [
             for (final v in d.ventas)
               if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
@@ -108,7 +111,31 @@ class RepositorioVentas {
       }
     }
 
-    // 3. Anulaciones. Una venta que aún no llegó al servidor se anula después de enviarla.
+    // Después las de ventas que acaban de llegar al servidor.
+    if (conectado) conectado = await _enviarAnulaciones(token);
+
+    // 4. Copia de las ventas del servidor y configuración.
+    if (conectado) {
+      try {
+        await _actualizarCopia(token);
+        final configuracion = await _servicio.configuracion(token);
+        await _almacen.modificar((d) {
+          d.config = _configJson(configuracion);
+          // Las que ya están en el servidor salen de la lista local.
+          // Las que tienen un aviso pendiente se quedan hasta que el vendedor lo lea.
+          d.ventas.removeWhere((v) => v['estado'] == 'enviada' && v['foto'] == null && v['aviso'] == null);
+        });
+      } on ApiException catch (error) {
+        if (_sinRed(error)) conectado = false;
+      }
+    }
+    return conectado;
+  }
+
+  /// Envía las anulaciones pendientes. Una venta que todavía no llegó al servidor se deja para después.
+  /// Devuelve false si no hubo conexión.
+  Future<bool> _enviarAnulaciones(String token) async {
+    var conectado = true;
     final anulaciones = await _almacen.leer((d) => List<String>.of(d.anulaciones));
     for (final id in anulaciones) {
       if (!conectado) break;
@@ -128,22 +155,6 @@ class RepositorioVentas {
       try {
         await _servicio.anular(token, id);
         await _almacen.modificar((d) => d.anulaciones.remove(id));
-      } on ApiException catch (error) {
-        if (_sinRed(error)) conectado = false;
-      }
-    }
-
-    // 4. Copia de las ventas del servidor y configuración.
-    if (conectado) {
-      try {
-        await _actualizarCopia(token);
-        final configuracion = await _servicio.configuracion(token);
-        await _almacen.modificar((d) {
-          d.config = _configJson(configuracion);
-          // Las que ya están en el servidor salen de la lista local.
-          // Las que tienen un aviso pendiente se quedan hasta que el vendedor lo lea.
-          d.ventas.removeWhere((v) => v['estado'] == 'enviada' && v['foto'] == null && v['aviso'] == null);
-        });
       } on ApiException catch (error) {
         if (_sinRed(error)) conectado = false;
       }
@@ -238,10 +249,28 @@ class RepositorioVentas {
 }
 
 /// Une la copia del servidor con las ventas del teléfono. Lo del teléfono tiene prioridad.
+/// Las ventas anuladas no ocupan lugar: en la vista, las demás se numeran sin huecos.
 List<Venta> _ventasEn(Datos datos, String desde, String hasta) {
+  final filas = _filasDelDia(datos);
+  final compactas = _numerosCompactos(filas);
+  final ventas = <Venta>[];
+  for (final entrada in filas.entries) {
+    final json = entrada.value;
+    final fecha = json['fecha_venta'] as String;
+    if (fecha.compareTo(desde) < 0 || fecha.compareTo(hasta) > 0) continue;
+    final copia = Map<String, dynamic>.of(json);
+    final numero = compactas[entrada.key];
+    if (numero != null) copia['fila'] = numero;
+    ventas.add(Venta.desdeJson(copia));
+  }
+  return ventas;
+}
+
+/// Todas las ventas conocidas (servidor y teléfono), por id, con su estado de anulación.
+Map<String, Map<String, dynamic>> _filasDelDia(Datos datos) {
   final porId = <String, Map<String, dynamic>>{};
   for (final venta in datos.servidor) {
-    porId[venta['id'] as String] = venta;
+    porId[venta['id'] as String] = Map<String, dynamic>.of(venta);
   }
   for (final local in datos.ventas) {
     // Una venta que el servidor no aceptó no cuenta como vendida (se avisa al vendedor).
@@ -250,16 +279,27 @@ List<Venta> _ventasEn(Datos datos, String desde, String hasta) {
     porId[payload['id'] as String] = _desdePayload(payload);
   }
   final anuladas = datos.anulaciones.toSet();
-  final ventas = <Venta>[];
   for (final json in porId.values) {
-    final fecha = json['fecha_venta'] as String;
-    if (fecha.compareTo(desde) < 0 || fecha.compareTo(hasta) > 0) continue;
-    final id = json['id'] as String;
-    final copia = Map<String, dynamic>.of(json)
-      ..['anulada'] = (json['anulada'] as bool) || anuladas.contains(id);
-    ventas.add(Venta.desdeJson(copia));
+    json['anulada'] = (json['anulada'] as bool) || anuladas.contains(json['id']);
   }
-  return ventas;
+  return porId;
+}
+
+/// Número de fila de cada venta vigente, sin huecos: por hoja y día, en el orden de su fila.
+Map<String, int> _numerosCompactos(Map<String, Map<String, dynamic>> filas) {
+  final grupos = <String, List<Map<String, dynamic>>>{};
+  for (final fila in filas.values) {
+    if (fila['anulada'] == true) continue;
+    grupos.putIfAbsent('${fila['fecha_venta']}|${fila['hoja']}', () => []).add(fila);
+  }
+  final numeros = <String, int>{};
+  for (final grupo in grupos.values) {
+    grupo.sort((a, b) => (a['fila'] as int).compareTo(b['fila'] as int));
+    for (var i = 0; i < grupo.length; i++) {
+      numeros[grupo[i]['id'] as String] = i + 1;
+    }
+  }
+  return numeros;
 }
 
 /// Venta del teléfono con la misma forma que devuelve `GET /api/ventas`.

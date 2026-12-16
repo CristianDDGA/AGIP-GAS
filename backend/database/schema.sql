@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS registros_diarios (
     tanques      INTEGER     NOT NULL DEFAULT 0 CHECK (tanques BETWEEN 0 AND 4),
     vendedor_id  BIGINT      NOT NULL REFERENCES usuarios(id),
     hoja         INTEGER     NOT NULL CHECK (hoja BETWEEN 1 AND 100000),
-    fila         INTEGER     NOT NULL CHECK (fila BETWEEN 1 AND 20),
+    fila         INTEGER     CHECK (fila IS NULL OR fila BETWEEN 1 AND 20),  -- NULL: venta anulada, ya no está en la hoja
+    fila_original INTEGER   CHECK (fila_original BETWEEN 1 AND 20),              -- dónde estaba antes de anularse
     creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (cedula, fecha),                       -- una sola línea por cédula y día
     UNIQUE (vendedor_id, fecha, hoja, fila)       -- una fila de hoja no se ocupa dos veces
@@ -120,3 +121,11 @@ ALTER TABLE comprobantes       ENABLE ROW LEVEL SECURITY;
 
 -- La foto se guarda en la base hasta que Google Drive confirme la copia (después se vacía).
 ALTER TABLE comprobantes ADD COLUMN IF NOT EXISTS contenido BYTEA;
+
+-- Al anular, la venta sale de la hoja y las filas siguientes suben una posición (sin huecos en el papel).
+-- Estas líneas hacen el cambio también en bases que ya existen. Se pueden ejecutar varias veces.
+ALTER TABLE registros_diarios ALTER COLUMN fila DROP NOT NULL;
+ALTER TABLE registros_diarios DROP CONSTRAINT IF EXISTS registros_diarios_fila_check;
+ALTER TABLE registros_diarios ADD CONSTRAINT registros_diarios_fila_check CHECK (fila IS NULL OR fila BETWEEN 1 AND 20);
+ALTER TABLE registros_diarios ADD COLUMN IF NOT EXISTS fila_original INTEGER CHECK (fila_original BETWEEN 1 AND 20);
+UPDATE registros_diarios SET fila_original = fila, fila = NULL WHERE tanques = 0 AND fila IS NOT NULL;

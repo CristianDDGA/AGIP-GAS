@@ -223,4 +223,21 @@ void main() {
     expect(await repo.ventasEntre(_hoy, _hoy), isEmpty);
     expect((await repo.ventasEntre('2026-12-13', _hoy)).length, 1);
   });
+
+  test('al anular sin internet, las filas siguientes suben y la anulada conserva su fila', () async {
+    for (final f in [1, 2, 3]) {
+      servidor.copia.add({
+        'id': 'v$f', 'fecha_venta': _hoy, 'vendedor_id': 2, 'cedula': '171234567$f', 'hoja': 1, 'fila': f,
+        'cantidad': 1, 'precio_centavos': 165, 'total_centavos': 165, 'forma_pago': 'Efectivo',
+        'anulada': false, 'requiere_revision': false,
+      });
+    }
+    await repo.sincronizar('t'); // con conexión: el teléfono recibe la copia del servidor
+    servidor.sinRed = true;
+    await repo.anular('v2');
+
+    final ventas = {for (final v in await repo.ventasEntre(_hoy, _hoy)) v.id: v};
+    expect((ventas['v1']!.fila, ventas['v3']!.fila), (1, 2), reason: 'la fila 3 sube a la 2');
+    expect((ventas['v2']!.anulada, ventas['v2']!.fila), (true, 2), reason: 'la anulada muestra su fila original');
+  });
 }

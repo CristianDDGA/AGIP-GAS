@@ -103,6 +103,10 @@ class CursorFalso:
     def fetchone(self):
         return self._filas.pop(0) if self._filas else None
 
+    def fetchall(self):
+        restantes, self._filas = self._filas, []
+        return restantes
+
 
 class BaseDatosFalsa:
     def __init__(self, filas=None):

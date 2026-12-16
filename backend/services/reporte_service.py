@@ -33,12 +33,12 @@ class ReporteService:
 def agrupar_hojas(filas: list[dict]) -> list[HojaImpresa]:
     """Agrupa las filas de registro por (fecha, vendedor, hoja).
 
-    Las ventas anuladas no van en la hoja. Las filas válidas se numeran 1, 2, 3… solo en el PDF:
-    en la base cada venta conserva su número de fila original.
+    Las ventas anuladas no van en la hoja. Cada venta válida va en la fila que tiene guardada:
+    al anular, las filas siguientes ya subieron en la base, así que no hay huecos.
     """
     hojas: "OrderedDict[tuple, HojaImpresa]" = OrderedDict()
     for fila in filas:
-        if fila["tanques"] == 0:
+        if fila["tanques"] == 0 or fila["fila"] is None:
             continue
         clave = (fila["fecha"], fila["vendedor_id"], fila["hoja"])
         if clave not in hojas:
@@ -50,6 +50,5 @@ def agrupar_hojas(filas: list[dict]) -> list[HojaImpresa]:
             total_centavos=fila["total_centavos"],
         ))
     for hoja in hojas.values():
-        for numero, fila in enumerate(sorted(hoja.filas, key=lambda f: f.nro), start=1):
-            fila.nro = numero
+        hoja.filas.sort(key=lambda f: f.nro)
     return list(hojas.values())
