@@ -101,7 +101,8 @@ class _Contenido extends StatelessWidget {
 
     final hojaActual = ventas.isEmpty ? 1 : ventas.map((v) => v.hoja).reduce((a, b) => a > b ? a : b);
     final deLaHoja = ventas.where((v) => v.hoja == hojaActual).toList()..sort((a, b) => b.fila.compareTo(a.fila));
-    final ocupadas = deLaHoja.length;
+    // Las anuladas ya no ocupan lugar en la hoja (las demás suben), así que no cuentan.
+    final ocupadas = deLaHoja.where((v) => !v.anulada).length;
     final recientes = deLaHoja.take(5).toList();
 
     return Column(
