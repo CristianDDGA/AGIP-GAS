@@ -1,0 +1,221 @@
+import 'dart:math' show min;
+import 'dart:typed_data';
+
+import '../models/configuracion.dart';
+import '../models/venta.dart';
+import '../services/api_exception.dart';
+import '../services/ventas_service.dart';
+import 'almacen_local.dart';
+
+/// Ventas del vendedor, con o sin internet.
+///
+/// Lo que el vendedor registra o anula se guarda primero en el teléfono. `sincronizar` lo envía
+/// al servidor cuando hay conexión; la API no duplica una venta que ya recibió (cada venta tiene su id).
+class RepositorioVentas {
+  RepositorioVentas(this._servicio, this._almacen);
+
+  final VentasService _servicio;
+  final AlmacenLocal _almacen;
+
+  /// Cuántos días de ventas del servidor se guardan en el teléfono (para imprimir y ver el historial).
+  static const diasCopia = 60;
+  static const _tamanoLote = 50;
+
+  /// Guarda una venta en el teléfono. No necesita red.
+  Future<void> registrarVenta({required Map<String, dynamic> payload, Uint8List? foto}) async {
+    final id = payload['id'] as String;
+    final ruta = foto == null ? null : await _almacen.guardarFoto(id, foto);
+    await _almacen.modificar((d) {
+      d.ventas.add({'id': id, 'payload': payload, 'estado': 'pendiente', 'foto': ruta});
+    });
+  }
+
+  /// Marca una venta como anulada en el teléfono. Se envía al servidor en la próxima sincronización.
+  Future<void> anular(String ventaId) => _almacen.modificar((d) {
+        if (!d.anulaciones.contains(ventaId)) d.anulaciones.add(ventaId);
+      });
+
+  /// Ventas entre dos fechas (AAAA-MM-DD), incluidas las anuladas, combinando la copia del servidor
+  /// con lo que todavía está solo en el teléfono.
+  Future<List<Venta>> ventasEntre(String desde, String hasta) =>
+      _almacen.leer((d) => _ventasEn(d, desde, hasta));
+
+  /// Configuración (precio y cuenta). Si no hay conexión, usa la última que se recibió.
+  Future<Configuracion> configuracion(String token) async {
+    try {
+      final configuracion = await _servicio.configuracion(token);
+      await _almacen.modificar((d) {
+        d.config = _configJson(configuracion);
+      });
+      return configuracion;
+    } on ApiException catch (error) {
+      final guardada = await _almacen.leer((d) => d.config);
+      if (guardada != null && _sinRed(error)) return Configuracion.desdeJson(guardada);
+      rethrow;
+    }
+  }
+
+  /// Envía lo pendiente y actualiza la copia del servidor. Devuelve false si no hubo conexión.
+  /// No lanza errores de red: el vendedor no tiene que hacer nada; se reintentará después.
+  Future<bool> sincronizar(String token) async {
+    var conectado = true;
+
+    // 1. Ventas nuevas, en lotes. Cada una lleva su id, así que reenviarla no la duplica.
+    final pendientes = await _almacen.leer((d) => [
+          for (final v in d.ventas)
+            if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
+        ]);
+    for (var i = 0; conectado && i < pendientes.length; i += _tamanoLote) {
+      final lote = pendientes.sublist(i, min(i + _tamanoLote, pendientes.length));
+      try {
+        final resultados = await _servicio.enviarLote(token, lote);
+        await _almacen.modificar((d) {
+          for (final r in resultados) {
+            final indice = d.ventas.indexWhere((v) => v['id'] == r.id);
+            if (indice < 0) continue;
+            final estado = r.estado == 'rechazada' ? 'rechazada' : 'enviada';
+            d.ventas[indice] = {...d.ventas[indice], 'estado': estado, 'mensaje': r.mensaje};
+          }
+        });
+      } on ApiException catch (error) {
+        // Sin red, o cualquier otro error: la venta queda pendiente y se intenta de nuevo más tarde.
+        if (_sinRed(error)) conectado = false;
+      }
+    }
+
+    // 2. Fotos de transferencias cuya venta ya está en el servidor.
+    final fotos = await _almacen.leer((d) => [
+          for (final v in d.ventas)
+            if (v['estado'] == 'enviada' && v['foto'] != null) {'id': v['id'], 'ruta': v['foto']},
+        ]);
+    for (final foto in fotos) {
+      if (!conectado) break;
+      final id = foto['id'] as String;
+      final ruta = foto['ruta'] as String;
+      final bytes = await _almacen.leerFoto(ruta);
+      if (bytes == null) {
+        await _quitarRutaFoto(id);
+        continue;
+      }
+      try {
+        await _servicio.subirFoto(token, id, bytes);
+        await _almacen.borrarFoto(ruta);
+        await _quitarRutaFoto(id);
+      } on ApiException catch (error) {
+        if (_sinRed(error)) conectado = false;
+      }
+    }
+
+    // 3. Anulaciones. Una venta que aún no llegó al servidor se anula después de enviarla.
+    final anulaciones = await _almacen.leer((d) => List<String>.of(d.anulaciones));
+    for (final id in anulaciones) {
+      if (!conectado) break;
+      final estado = await _almacen.leer((d) {
+        final indice = d.ventas.indexWhere((v) => v['id'] == id);
+        return indice < 0 ? 'servidor' : d.ventas[indice]['estado'] as String;
+      });
+      if (estado == 'pendiente') continue;
+      if (estado == 'rechazada') {
+        // No llegó al servidor: no hay nada que anular allí.
+        await _almacen.modificar((d) {
+          d.anulaciones.remove(id);
+          d.ventas.removeWhere((v) => v['id'] == id);
+        });
+        continue;
+      }
+      try {
+        await _servicio.anular(token, id);
+        await _almacen.modificar((d) => d.anulaciones.remove(id));
+      } on ApiException catch (error) {
+        if (_sinRed(error)) conectado = false;
+      }
+    }
+
+    // 4. Copia de las ventas del servidor y configuración.
+    if (conectado) {
+      try {
+        final hoy = DateTime.now();
+        final lista = await _servicio.ventasEntreJson(
+          token,
+          _iso(hoy.subtract(const Duration(days: diasCopia))),
+          _iso(hoy),
+        );
+        final configuracion = await _servicio.configuracion(token);
+        await _almacen.modificar((d) {
+          d.servidor = lista;
+          d.config = _configJson(configuracion);
+          // Las que ya están en el servidor salen de la lista local.
+          d.ventas.removeWhere((v) => v['estado'] == 'enviada' && v['foto'] == null);
+        });
+      } on ApiException catch (error) {
+        if (_sinRed(error)) conectado = false;
+      }
+    }
+    return conectado;
+  }
+
+  Future<void> _quitarRutaFoto(String id) => _almacen.modificar((d) {
+        final indice = d.ventas.indexWhere((v) => v['id'] == id);
+        if (indice >= 0) d.ventas[indice] = {...d.ventas[indice], 'foto': null};
+      });
+}
+
+/// Une la copia del servidor con las ventas del teléfono. Lo del teléfono tiene prioridad.
+List<Venta> _ventasEn(Datos datos, String desde, String hasta) {
+  final porId = <String, Map<String, dynamic>>{};
+  for (final venta in datos.servidor) {
+    porId[venta['id'] as String] = venta;
+  }
+  for (final local in datos.ventas) {
+    final payload = local['payload'] as Map<String, dynamic>;
+    porId[payload['id'] as String] = _desdePayload(payload);
+  }
+  final anuladas = datos.anulaciones.toSet();
+  final ventas = <Venta>[];
+  for (final json in porId.values) {
+    final fecha = json['fecha_venta'] as String;
+    if (fecha.compareTo(desde) < 0 || fecha.compareTo(hasta) > 0) continue;
+    final id = json['id'] as String;
+    final copia = Map<String, dynamic>.of(json)
+      ..['anulada'] = (json['anulada'] as bool) || anuladas.contains(id);
+    ventas.add(Venta.desdeJson(copia));
+  }
+  return ventas;
+}
+
+/// Venta del teléfono con la misma forma que devuelve `GET /api/ventas`.
+/// La hoja y la fila son las que eligió el teléfono; el servidor las confirma al recibirla.
+Map<String, dynamic> _desdePayload(Map<String, dynamic> payload) {
+  final cantidad = payload['cantidad'] as int;
+  final precio = payload['precio_centavos'] as int;
+  return {
+    'id': payload['id'],
+    'fecha_venta': payload['fecha'],
+    'vendedor_id': 0,
+    'cedula': payload['cedula'],
+    'hoja': payload['hoja'],
+    'fila': payload['fila'],
+    'cantidad': cantidad,
+    'precio_centavos': precio,
+    'total_centavos': precio * cantidad,
+    'forma_pago': payload['forma_pago'],
+    'anulada': false,
+    'requiere_revision': false,
+  };
+}
+
+Map<String, dynamic> _configJson(Configuracion c) => {
+      'precio_centavos': c.precioCentavos,
+      'cuenta': {
+        'banco': c.cuenta.banco,
+        'tipo': c.cuenta.tipo,
+        'numero': c.cuenta.numero,
+        'titular': c.cuenta.titular,
+      },
+    };
+
+/// Sin red: el teléfono no pudo hablar con el servidor. Se reintenta más tarde en silencio.
+bool _sinRed(ApiException error) => error.codigo == 'sin_conexion' || error.codigo == 'tiempo_agotado';
+
+String _iso(DateTime f) =>
+    '${f.year.toString().padLeft(4, '0')}-${f.month.toString().padLeft(2, '0')}-${f.day.toString().padLeft(2, '0')}';

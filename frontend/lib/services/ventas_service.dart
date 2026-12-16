@@ -34,9 +34,14 @@ class VentasService {
 
   /// Ventas del vendedor entre dos fechas (AAAA-MM-DD), incluidas las anuladas.
   Future<List<Venta>> ventasEntre(String token, String desde, String hasta) async {
+    final lista = await ventasEntreJson(token, desde, hasta);
+    return lista.map(Venta.desdeJson).toList();
+  }
+
+  /// Lo mismo que `ventasEntre`, pero en el JSON original (para guardarlo como copia en el teléfono).
+  Future<List<Map<String, dynamic>>> ventasEntreJson(String token, String desde, String hasta) async {
     final datos = await _api.get('/ventas?desde=$desde&hasta=$hasta&limite=500', token: token);
-    final lista = datos['ventas'] as List<dynamic>;
-    return lista.map((v) => Venta.desdeJson(v as Map<String, dynamic>)).toList();
+    return (datos['ventas'] as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
   /// PDF de las hojas del vendedor en un rango (solo sus ventas).

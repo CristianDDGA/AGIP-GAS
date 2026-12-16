@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,8 @@ import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../models/configuracion.dart';
 import '../../models/venta.dart';
-import '../../services/api_exception.dart';
+
+
 import '../../services/ventas_service.dart';
 import '../../utils/cedula.dart';
 import '../../utils/dinero.dart';
@@ -48,7 +50,6 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
   bool _anulando = false;
   String? _error;
   _Registro? _registro;
-  String _avisoFoto = '';
 
   @override
   void dispose() {
@@ -56,7 +57,6 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
     super.dispose();
   }
 
-  String get _token => ref.read(sesionProvider).value!.token;
 
   /// Tanques que ya tiene hoy esta cédula (sin las anuladas).
   int _tanquesHoy(List<Venta> ventasHoy) => ventasHoy
@@ -106,12 +106,13 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
       _guardando = true;
       _error = null;
     });
-    final servicio = ref.read(ventasServiceProvider);
+    // La venta se guarda en el teléfono primero: no depende de la conexión.
     final id = const Uuid().v4();
     final hashFoto = _fotoBytes == null ? null : sha256.convert(_fotoBytes!).toString();
     try {
-      final resultados = await servicio.enviarLote(_token, [
-        {
+      final repositorio = await ref.read(repositorioProvider.future);
+      await repositorio.registrarVenta(
+        payload: {
           'id': id,
           'cedula': _cedula.text,
           'cantidad': _cantidad,
@@ -121,25 +122,12 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
           'hoja': posicion.hoja,
           'fila': posicion.fila,
           if (hashFoto != null) 'sha256': hashFoto,
-        }
-      ]);
-      final resultado = resultados.first;
-      if (resultado.estado == 'rechazada') {
-        if (mounted) setState(() => _error = resultado.mensaje ?? 'La venta no se pudo guardar.');
-        return;
-      }
-      var aviso = '';
-      if (_formaPago == 'Transferencia' && _fotoBytes != null) {
-        try {
-          await servicio.subirFoto(_token, id, _fotoBytes!);
-        } on ApiException catch (error) {
-          aviso = 'La foto no se subió todavía: ${error.mensaje}';
-        }
-      }
+        },
+        foto: _formaPago == 'Transferencia' ? _fotoBytes : null,
+      );
       ref.invalidate(ventasHoyProvider);
       if (!mounted) return;
       setState(() {
-        _avisoFoto = aviso;
         _registro = _Registro(
           id: id,
           hoja: posicion.hoja,
@@ -148,8 +136,10 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
           cantidad: _cantidad,
         );
       });
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.mensaje);
+      // Se envía en segundo plano; el vendedor no espera ni ve nada de esto.
+      unawaited(ref.read(sincronizacionProvider).ejecutar());
+    } catch (error) {
+      if (mounted) setState(() => _error = 'No se pudo guardar la venta en el teléfono. Intenta de nuevo.');
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -173,13 +163,15 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
     if (ok != true || !mounted) return;
     setState(() => _anulando = true);
     try {
-      await ref.read(ventasServiceProvider).anular(_token, registro.id);
+      final repositorio = await ref.read(repositorioProvider.future);
+      await repositorio.anular(registro.id);
       ref.invalidate(ventasHoyProvider);
+      unawaited(ref.read(sincronizacionProvider).ejecutar());
       if (mounted) await avisarExito(context, 'Venta anulada', 'La fila ${registro.fila} quedó marcada como anulada.');
       if (mounted) setState(() => _registro = null);
       if (mounted) _nueva();
-    } on ApiException catch (error) {
-      if (mounted) await avisarError(context, error.mensaje);
+    } catch (error) {
+      if (mounted) await avisarError(context, 'No se pudo anular la venta en el teléfono. Intenta de nuevo.');
     } finally {
       if (mounted) setState(() => _anulando = false);
     }
@@ -192,7 +184,6 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
       _cantidad = 1;
       _formaPago = 'Efectivo';
       _fotoBytes = null;
-      _avisoFoto = '';
       _error = null;
       _registro = null;
     });
@@ -435,10 +426,6 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
               const SizedBox(height: 10),
               const Text('Complete a mano: nombres y apellidos, dirección y firma.',
                   textAlign: TextAlign.center, style: TextStyle(color: VendedorTema.mutado, fontSize: 13)),
-              if (_avisoFoto.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(_avisoFoto, textAlign: TextAlign.center, style: const TextStyle(color: VendedorTema.error)),
-              ],
             ],
           ),
         ),
