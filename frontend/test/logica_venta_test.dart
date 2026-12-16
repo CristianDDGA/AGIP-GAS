@@ -45,9 +45,19 @@ void main() {
     expect((p.hoja, p.fila), (1, 3));
   });
 
-  test('una fila anulada sigue ocupada', () {
+  test('una venta anulada no ocupa lugar en la hoja', () {
     final p = siguientePosicion([_venta(hoja: 1, fila: 1, anulada: true)]);
-    expect((p.hoja, p.fila), (1, 2));
+    expect((p.hoja, p.fila), (1, 1));
+  });
+
+  test('despues de anular la fila 2 de 3, la siguiente es la fila 3', () {
+    // Al anular la fila 2, la venta de la fila 3 ya quedó en la fila 2 (y la anulada no cuenta).
+    final p = siguientePosicion([
+      _venta(hoja: 1, fila: 1),
+      _venta(hoja: 1, fila: 2),
+      _venta(hoja: 1, fila: 2, anulada: true),
+    ]);
+    expect((p.hoja, p.fila), (1, 3));
   });
 
   test('con la hoja llena se abre la siguiente', () {

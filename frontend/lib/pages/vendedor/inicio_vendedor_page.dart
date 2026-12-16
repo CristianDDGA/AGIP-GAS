@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
+import '../../data/repositorio_ventas.dart';
 import '../../models/venta.dart';
 import '../../utils/dinero.dart';
 import '../../utils/vendedor_tema.dart';
@@ -24,6 +25,7 @@ class InicioVendedorPage extends ConsumerWidget {
     final nombre = ref.watch(sesionProvider).value?.nombre ?? '';
     final ventas = ref.watch(ventasHoyProvider);
     final precio = ref.watch(configuracionProvider).value?.precioCentavos;
+    final avisos = ref.watch(avisosProvider).value ?? const <AvisoVenta>[];
     final ahora = DateTime.now();
     final fechaLarga = '${_diasSemana[ahora.weekday - 1]} ${ahora.day} de ${_meses[ahora.month - 1]}';
 
@@ -53,7 +55,18 @@ class InicioVendedorPage extends ConsumerWidget {
                 ),
               ],
             ),
-            data: (lista) => _Contenido(ventas: lista, precio: precio, alVender: alVender, alImprimir: alImprimir),
+            data: (lista) => _Contenido(
+              ventas: lista,
+              precio: precio,
+              alVender: alVender,
+              alImprimir: alImprimir,
+              avisos: avisos,
+              alLeerAviso: (id) async {
+                final repositorio = await ref.read(repositorioProvider.future);
+                await repositorio.cerrarAviso(id);
+                ref.invalidate(avisosProvider);
+              },
+            ),
           ),
         ],
       ),
@@ -62,12 +75,21 @@ class InicioVendedorPage extends ConsumerWidget {
 }
 
 class _Contenido extends StatelessWidget {
-  const _Contenido({required this.ventas, required this.precio, required this.alVender, required this.alImprimir});
+  const _Contenido({
+    required this.ventas,
+    required this.precio,
+    required this.alVender,
+    required this.alImprimir,
+    required this.avisos,
+    required this.alLeerAviso,
+  });
 
   final List<Venta> ventas;
   final int? precio;
   final VoidCallback alVender;
   final VoidCallback alImprimir;
+  final List<AvisoVenta> avisos;
+  final Future<void> Function(String id) alLeerAviso;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +168,10 @@ class _Contenido extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        for (final aviso in avisos) ...[
+          _TarjetaAviso(aviso: aviso, alLeer: () => alLeerAviso(aviso.id)),
+          const SizedBox(height: 12),
+        ],
         Tarjeta(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,6 +301,42 @@ class _FilaVenta extends StatelessWidget {
             ),
           ),
           Text(formatoDolares(venta.totalCentavos), style: estilo),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso del vendedor: la venta cambió de fila o el servidor no la guardó.
+class _TarjetaAviso extends StatelessWidget {
+  const _TarjetaAviso({required this.aviso, required this.alLeer});
+
+  final AvisoVenta aviso;
+  final VoidCallback alLeer;
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = aviso.tipo == 'fila'
+        ? 'La venta de la cédula ${aviso.cedula} quedó en la fila ${aviso.fila} de la hoja ${aviso.hoja}'
+            '${aviso.filaAnterior != null ? ' (antes era la ${aviso.filaAnterior})' : ''}. '
+            'Escríbala en esa fila de la hoja impresa.'
+        : 'No se guardó la venta de la cédula ${aviso.cedula}: ${aviso.mensaje}. Avise al administrador.';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8D6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: VendedorTema.amarillo),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(texto, style: const TextStyle(fontSize: 14)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: alLeer, child: const Text('Entendido')),
+          ),
         ],
       ),
     );

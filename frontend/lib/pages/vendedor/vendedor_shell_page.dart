@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,14 +18,42 @@ class VendedorShellPage extends ConsumerStatefulWidget {
   ConsumerState<VendedorShellPage> createState() => _VendedorShellPageState();
 }
 
-class _VendedorShellPageState extends ConsumerState<VendedorShellPage> {
+class _VendedorShellPageState extends ConsumerState<VendedorShellPage> with WidgetsBindingObserver {
   int _indice = 0;
+  Timer? _reloj;
 
-  /// Cambia de pestaña y recarga las ventas: las pestañas quedan montadas y verían datos viejos.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Envía lo pendiente al abrir y cada minuto, sin que el vendedor lo note.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sincronizar());
+    _reloj = Timer.periodic(const Duration(minutes: 1), (_) => _sincronizar());
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _sincronizar();
+  }
+
+  void _sincronizar() {
+    if (!mounted) return;
+    unawaited(ref.read(sincronizacionProvider).ejecutar());
+  }
+
+  /// Cambia de pestaña, recarga las ventas y aprovecha para enviar lo pendiente.
   void _irA(int i) {
     ref.invalidate(ventasHoyProvider);
     ref.invalidate(ventasEntreProvider);
     setState(() => _indice = i);
+    _sincronizar();
   }
 
   @override

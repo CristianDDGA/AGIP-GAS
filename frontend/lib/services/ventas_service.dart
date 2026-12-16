@@ -6,15 +6,17 @@ import 'api_client.dart';
 
 /// Resultado de cada venta del lote, en el mismo orden en que se envió.
 class ResultadoVenta {
-  const ResultadoVenta({required this.id, required this.estado, this.mensaje});
+  const ResultadoVenta({required this.id, required this.estado, this.codigo, this.mensaje});
 
   final String id;
   final String estado; // aceptada | duplicada | rechazada
+  final String? codigo; // conflicto (fila ocupada por otra cédula), datos_invalidos, ...
   final String? mensaje;
 
   factory ResultadoVenta.desdeJson(Map<String, dynamic> json) => ResultadoVenta(
         id: json['id'] as String,
         estado: json['estado'] as String,
+        codigo: json['codigo'] as String?,
         mensaje: json['mensaje'] as String?,
       );
 }
@@ -34,9 +36,14 @@ class VentasService {
 
   /// Ventas del vendedor entre dos fechas (AAAA-MM-DD), incluidas las anuladas.
   Future<List<Venta>> ventasEntre(String token, String desde, String hasta) async {
+    final lista = await ventasEntreJson(token, desde, hasta);
+    return lista.map(Venta.desdeJson).toList();
+  }
+
+  /// Lo mismo que `ventasEntre`, pero en el JSON original (para guardarlo como copia en el teléfono).
+  Future<List<Map<String, dynamic>>> ventasEntreJson(String token, String desde, String hasta) async {
     final datos = await _api.get('/ventas?desde=$desde&hasta=$hasta&limite=500', token: token);
-    final lista = datos['ventas'] as List<dynamic>;
-    return lista.map((v) => Venta.desdeJson(v as Map<String, dynamic>)).toList();
+    return (datos['ventas'] as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
   /// PDF de las hojas del vendedor en un rango (solo sus ventas).
@@ -62,8 +69,8 @@ class VentasService {
   }
 }
 
-/// Hoja y fila que le toca a la siguiente venta nueva. Se calcula con las ventas de hoy:
-/// las filas ocupadas (también las anuladas, porque la fila queda ocupada) no se repiten.
+/// Hoja y fila que le toca a la siguiente venta nueva: después de la última venta vigente de la
+/// hoja más alta. Las anuladas no ocupan lugar: al anular, las filas siguientes suben (sin huecos).
 class PosicionHoja {
   const PosicionHoja(this.hoja, this.fila);
 
@@ -72,11 +79,13 @@ class PosicionHoja {
 }
 
 PosicionHoja siguientePosicion(List<Venta> ventasHoy) {
-  if (ventasHoy.isEmpty) return const PosicionHoja(1, 1);
-  final ultimaHoja = ventasHoy.map((v) => v.hoja).reduce((a, b) => a > b ? a : b);
-  final ocupadas = ventasHoy.where((v) => v.hoja == ultimaHoja).map((v) => v.fila).toSet();
-  for (var fila = 1; fila <= 20; fila++) {
-    if (!ocupadas.contains(fila)) return PosicionHoja(ultimaHoja, fila);
-  }
-  return PosicionHoja(ultimaHoja + 1, 1);
+  final vigentes = ventasHoy.where((v) => !v.anulada).toList();
+  if (vigentes.isEmpty) return const PosicionHoja(1, 1);
+  final ultimaHoja = vigentes.map((v) => v.hoja).reduce((a, b) => a > b ? a : b);
+  final ultimaFila = vigentes
+      .where((v) => v.hoja == ultimaHoja)
+      .map((v) => v.fila)
+      .reduce((a, b) => a > b ? a : b);
+  if (ultimaFila >= 20) return PosicionHoja(ultimaHoja + 1, 1);
+  return PosicionHoja(ultimaHoja, ultimaFila + 1);
 }
