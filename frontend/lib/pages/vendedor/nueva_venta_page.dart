@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../models/configuracion.dart';
 import '../../models/venta.dart';

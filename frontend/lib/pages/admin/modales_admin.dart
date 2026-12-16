@@ -81,7 +81,10 @@ Future<void> mostrarHoja(
   required List<Venta> ventas,
   Future<void> Function(Venta venta)? onAnular,
 }) {
-  final porFila = {for (final v in ventas) v.fila: v};
+  // Una fila la ocupa la venta vigente. Una anulada solo se muestra si ninguna vigente quedó en su fila
+  // (al anular, las filas siguientes suben y pueden ocupar la fila de la anulada).
+  final porFila = {for (final v in ventas.where((v) => !v.anulada)) v.fila: v};
+  final anuladaEn = {for (final v in ventas.where((v) => v.anulada)) v.fila: v};
   final vigentes = ventas.where((v) => !v.anulada);
   final total = vigentes.fold<int>(0, (s, v) => s + v.totalCentavos);
   const celda = TextStyle(fontSize: 12);
@@ -138,7 +141,7 @@ Future<void> mostrarHoja(
           ],
         ),
         for (var i = 1; i <= 20; i++)
-          if (porFila[i] case final v? when v.anulada)
+          if (!porFila.containsKey(i) && anuladaEn.containsKey(i))
             TableRow(children: [
               c('$i'),
               c('ANULADA', estilo: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AdminTema.error)),
