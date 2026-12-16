@@ -1,6 +1,6 @@
 # Arquitectura del backend – AGIP-GAS (VEPAGAS)
 
-Estado: **backend completo en `develop`**. Pendientes: despliegue en Render y la app Flutter. Última revisión: 2026-12-13.
+Estado: **backend desplegado en Render y app Flutter (vendedor y administrador) completa**, incluido el modo sin internet. Última revisión: 2026-12-16.
 
 Sistema para registrar la venta diaria de cilindros de GLP y generar la hoja de registro oficial para el SRI.
 
@@ -39,7 +39,8 @@ flowchart LR
 
 | Problema | Decisión |
 |---|---|
-| Sin internet | El teléfono guarda primero y envía después (pendiente de la app) |
+| Sin internet | El teléfono guarda primero y envía después (cola de sincronización en la app) |
+| Dos teléfonos con la misma fila | Gana el primero que llega; el otro recibe `codigo: "conflicto"` y la app le asigna la siguiente fila libre |
 | Reenvíos | Cada venta tiene un UUID generado por el teléfono; reenviar no duplica |
 | Límite de 4 tanques por cédula y día | `INSERT ... ON CONFLICT ... WHERE`, una sola sentencia |
 | Una fila de hoja, una cédula | `UNIQUE (vendedor_id, fecha, hoja, fila)` |
@@ -68,7 +69,7 @@ Dinero en centavos (enteros). Fechas en hora de Ecuador (UTC-5).
 - **Anulaciones:** el vendedor anula sus propias ventas, de cualquier día; el administrador, cualquiera. La venta anulada no se borra.
 - **Fechas de venta:** entre hoy y 7 días atrás (el teléfono puede enviar ventas de días sin internet).
 - **Transferencias:** exigen el SHA-256 de la foto, que debe ser un JPEG real de hasta 2 MB.
-- **Hojas PDF:** solo muestran ventas vigentes. Las filas se numeran 1, 2, 3… al imprimir; en la base cada venta conserva su número original.
+- **Hojas PDF:** solo muestran ventas vigentes, en la fila que tienen en la hoja. Al anular la última venta de una línea (tanques llegan a 0), la línea sale de la hoja y las siguientes filas suben una posición, dentro de la misma transacción. La venta anulada conserva su fila original (`fila_original`) para el historial.
 
 ## 6. Autenticación
 | | Administrador | Vendedor |
@@ -104,9 +105,10 @@ Ver la tabla completa en `backend/README.md`. Resumen:
 | Base expuesta por la API automática de Supabase | RLS activo y sin políticas; solo el backend se conecta |
 
 ## 9. Pendiente
-1. **Despliegue en Render:** `render.yaml` y `docs/DESPLIEGUE_RENDER.md` listos; falta crear el servicio y cargar las variables (incluidas las de Google Drive).
-2. **App Flutter:** interfaz del vendedor (venta, sin internet, cola de envío) y del administrador.
-3. **Modo sin internet:** numeración de filas offline y cola de sincronización; se decide con la app.
+1. **Datos reales en el panel del administrador:** revisar anuladas, totales y fotos con ventas reales (la base no tenía ventas al revisarla).
+2. **Cifrado de los datos locales del teléfono:** no implementado.
+3. **Sesión revocada sin conexión:** la app muestra la copia guardada hasta que el vendedor vuelve a iniciar sesión.
+4. **Anulación sin conexión:** si otra venta cambia la hoja mientras el teléfono está offline, la fila puede no coincidir al sincronizar. Aceptado como límite conocido.
 
 ## 9b. Google Drive
 - Cliente OAuth de tipo **Aplicación de escritorio**, con el permiso `drive.file` (la app solo ve lo que ella crea). La app está publicada en Google Auth Platform.

@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agip_app/data/almacen_local.dart';
 import 'package:agip_app/data/repositorio_ventas.dart';
 import 'package:agip_app/models/configuracion.dart';
-import 'package:agip_app/models/venta.dart';
 import 'package:agip_app/services/api_client.dart';
 import 'package:agip_app/services/api_exception.dart';
 import 'package:agip_app/services/ventas_service.dart';
