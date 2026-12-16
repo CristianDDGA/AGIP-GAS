@@ -6,15 +6,17 @@ import 'api_client.dart';
 
 /// Resultado de cada venta del lote, en el mismo orden en que se envió.
 class ResultadoVenta {
-  const ResultadoVenta({required this.id, required this.estado, this.mensaje});
+  const ResultadoVenta({required this.id, required this.estado, this.codigo, this.mensaje});
 
   final String id;
   final String estado; // aceptada | duplicada | rechazada
+  final String? codigo; // conflicto (fila ocupada por otra cédula), datos_invalidos, ...
   final String? mensaje;
 
   factory ResultadoVenta.desdeJson(Map<String, dynamic> json) => ResultadoVenta(
         id: json['id'] as String,
         estado: json['estado'] as String,
+        codigo: json['codigo'] as String?,
         mensaje: json['mensaje'] as String?,
       );
 }

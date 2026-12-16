@@ -23,6 +23,8 @@ class ServidorFalso extends VentasService {
   final List<String> fotos = [];
   final List<Map<String, dynamic>> copia = [];
   String estadoLote = 'aceptada';
+  String codigoRechazo = 'datos_invalidos';
+  Set<int> filasOcupadas = {};
   int precio = 165;
 
   void _revisar() {
@@ -36,11 +38,18 @@ class ServidorFalso extends VentasService {
     for (final v in ventas) {
       final id = v['id'] as String;
       enviadas.add(id);
-      resultados.add(ResultadoVenta(
-        id: id,
-        estado: estadoLote,
-        mensaje: estadoLote == 'rechazada' ? 'Fila ocupada' : null,
-      ));
+      final fila = v['fila'] as int;
+      if (filasOcupadas.contains(fila)) {
+        resultados.add(ResultadoVenta(
+          id: id,
+          estado: 'rechazada',
+          codigo: 'conflicto',
+          mensaje: 'La fila $fila de la hoja 1 ya está ocupada por otra cédula.',
+        ));
+        continue;
+      }
+      resultados.add(ResultadoVenta(id: id, estado: estadoLote, codigo: codigoRechazo));
+      filasOcupadas.add(fila);
     }
     return resultados;
   }
@@ -145,13 +154,46 @@ void main() {
     expect(servidor.anuladas, ['a1'], reason: 'y después su anulación');
   });
 
-  test('una venta que el servidor rechaza no se pierde y queda marcada', () async {
+  test('si otro teléfono ya ocupó la fila, la venta pasa a la siguiente libre y se reenvía', () async {
+    servidor.sinRed = true;
+    await repo.registrarVenta(payload: _payload('a1', fila: 2));
+    servidor.sinRed = false;
+    // Otro teléfono registró antes la fila 2 para otra cédula (ya está en el servidor).
+    servidor.filasOcupadas.add(2);
+    // Una venta anterior del día ya ocupa la fila 1.
+    servidor.copia.add({
+      'id': 'uno', 'fecha_venta': _hoy, 'vendedor_id': 2, 'cedula': '1712345675', 'hoja': 1, 'fila': 1,
+      'cantidad': 1, 'precio_centavos': 165, 'total_centavos': 165, 'forma_pago': 'Efectivo',
+      'anulada': false, 'requiere_revision': false,
+    });
+    servidor.copia.add({
+      'id': 'otro', 'fecha_venta': _hoy, 'vendedor_id': 3, 'cedula': '1550007999', 'hoja': 1, 'fila': 2,
+      'cantidad': 1, 'precio_centavos': 165, 'total_centavos': 165, 'forma_pago': 'Efectivo',
+      'anulada': false, 'requiere_revision': false,
+    });
+
+    expect(await repo.sincronizar('t'), isTrue);
+    final ventas = await repo.ventasEntre(_hoy, _hoy);
+    final mia = ventas.singleWhere((v) => v.id == 'a1');
+    expect(mia.fila, 3, reason: 'la siguiente fila libre');
+    expect(servidor.enviadas.where((id) => id == 'a1').length, 2, reason: 'se reenvió una vez');
+    final avisos = await repo.avisos();
+    expect(avisos.single.tipo, 'fila');
+    expect(avisos.single.filaAnterior, 2);
+    expect(avisos.single.fila, 3);
+
+    await repo.cerrarAviso('a1');
+    expect(await repo.avisos(), isEmpty);
+  });
+
+  test('una venta que el servidor rechaza por otro motivo no cuenta como vendida y se avisa', () async {
     servidor.estadoLote = 'rechazada';
     await repo.registrarVenta(payload: _payload('a1'));
     expect(await repo.sincronizar('t'), isTrue);
 
-    final ventas = await repo.ventasEntre(_hoy, _hoy);
-    expect(ventas.map((v) => v.id), ['a1']);
+    expect(await repo.ventasEntre(_hoy, _hoy), isEmpty);
+    final avisos = await repo.avisos();
+    expect(avisos.single.tipo, 'rechazo');
   });
 
   test('la foto de una transferencia se sube después de la venta', () async {

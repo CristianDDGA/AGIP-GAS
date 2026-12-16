@@ -44,6 +44,12 @@ final ventasHoyProvider = FutureProvider.autoDispose<List<Venta>>((ref) async {
   return repositorio.ventasEntre(fecha, fecha);
 });
 
+/// Avisos para el vendedor: cambios de fila y ventas que el servidor no aceptó.
+final avisosProvider = FutureProvider.autoDispose<List<AvisoVenta>>((ref) async {
+  final repositorio = await ref.watch(repositorioProvider.future);
+  return repositorio.avisos();
+});
+
 /// Envía lo pendiente en segundo plano. Nunca se ejecutan dos a la vez.
 final sincronizacionProvider = Provider<Sincronizacion>((ref) => Sincronizacion(ref));
 
@@ -66,6 +72,7 @@ class Sincronizacion {
       _ref.invalidate(ventasHoyProvider);
       _ref.invalidate(ventasEntreProvider);
       _ref.invalidate(configuracionProvider);
+      _ref.invalidate(avisosProvider);
     }
   }
 }

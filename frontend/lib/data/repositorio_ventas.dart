@@ -61,26 +61,28 @@ class RepositorioVentas {
     var conectado = true;
 
     // 1. Ventas nuevas, en lotes. Cada una lleva su id, así que reenviarla no la duplica.
-    final pendientes = await _almacen.leer((d) => [
-          for (final v in d.ventas)
-            if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
-        ]);
-    for (var i = 0; conectado && i < pendientes.length; i += _tamanoLote) {
-      final lote = pendientes.sublist(i, min(i + _tamanoLote, pendientes.length));
-      try {
-        final resultados = await _servicio.enviarLote(token, lote);
-        await _almacen.modificar((d) {
-          for (final r in resultados) {
-            final indice = d.ventas.indexWhere((v) => v['id'] == r.id);
-            if (indice < 0) continue;
-            final estado = r.estado == 'rechazada' ? 'rechazada' : 'enviada';
-            d.ventas[indice] = {...d.ventas[indice], 'estado': estado, 'mensaje': r.mensaje};
-          }
-        });
-      } on ApiException catch (error) {
-        // Sin red, o cualquier otro error: la venta queda pendiente y se intenta de nuevo más tarde.
-        if (_sinRed(error)) conectado = false;
+    // Si una choca con una fila que ya ocupó otro teléfono, gana la que llegó primero: a esta
+    // se le asigna la siguiente fila libre, se reenvía y se avisa al vendedor.
+    for (var intento = 0; conectado && intento < 3; intento++) {
+      final pendientes = await _almacen.leer((d) => [
+            for (final v in d.ventas)
+              if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
+          ]);
+      if (pendientes.isEmpty) break;
+      var reasignadas = 0;
+      for (var i = 0; conectado && i < pendientes.length; i += _tamanoLote) {
+        final lote = pendientes.sublist(i, min(i + _tamanoLote, pendientes.length));
+        try {
+          final resultados = await _servicio.enviarLote(token, lote);
+          // Antes de elegir otra fila hay que saber qué filas ocupó el servidor (otros teléfonos).
+          if (resultados.any((r) => r.codigo == 'conflicto')) await _actualizarCopia(token);
+          reasignadas += await _aplicarResultados(resultados);
+        } on ApiException catch (error) {
+          // Sin red, o cualquier otro error: la venta queda pendiente y se intenta de nuevo más tarde.
+          if (_sinRed(error)) conectado = false;
+        }
       }
+      if (reasignadas == 0) break;
     }
 
     // 2. Fotos de transferencias cuya venta ya está en el servidor.
@@ -134,24 +136,99 @@ class RepositorioVentas {
     // 4. Copia de las ventas del servidor y configuración.
     if (conectado) {
       try {
-        final hoy = DateTime.now();
-        final lista = await _servicio.ventasEntreJson(
-          token,
-          _iso(hoy.subtract(const Duration(days: diasCopia))),
-          _iso(hoy),
-        );
+        await _actualizarCopia(token);
         final configuracion = await _servicio.configuracion(token);
         await _almacen.modificar((d) {
-          d.servidor = lista;
           d.config = _configJson(configuracion);
           // Las que ya están en el servidor salen de la lista local.
-          d.ventas.removeWhere((v) => v['estado'] == 'enviada' && v['foto'] == null);
+          // Las que tienen un aviso pendiente se quedan hasta que el vendedor lo lea.
+          d.ventas.removeWhere((v) => v['estado'] == 'enviada' && v['foto'] == null && v['aviso'] == null);
         });
       } on ApiException catch (error) {
         if (_sinRed(error)) conectado = false;
       }
     }
     return conectado;
+  }
+
+  /// Trae de nuevo las ventas del servidor de los últimos días.
+  Future<void> _actualizarCopia(String token) async {
+    final hoy = DateTime.now();
+    final lista = await _servicio.ventasEntreJson(
+      token,
+      _iso(hoy.subtract(const Duration(days: diasCopia))),
+      _iso(hoy),
+    );
+    await _almacen.modificar((d) {
+      d.servidor = lista;
+    });
+  }
+
+  /// Avisos que el vendedor todavía no ha leído (cambios de fila y ventas no guardadas).
+  Future<List<AvisoVenta>> avisos() => _almacen.leer((d) => [
+        for (final v in d.ventas)
+          if (v['aviso'] != null) AvisoVenta.desdeJson(v),
+      ]);
+
+  /// El vendedor leyó el aviso.
+  Future<void> cerrarAviso(String id) => _almacen.modificar((d) {
+        final indice = d.ventas.indexWhere((v) => v['id'] == id);
+        if (indice < 0) return;
+        final copia = Map<String, dynamic>.of(d.ventas[indice])..remove('aviso');
+        d.ventas[indice] = copia;
+      });
+
+  /// Aplica lo que respondió el servidor. Devuelve cuántas ventas se reasignaron a otra fila.
+  Future<int> _aplicarResultados(List<ResultadoVenta> resultados) {
+    return _almacen.modificar<int>((d) {
+      var reasignadas = 0;
+      for (final r in resultados) {
+        final indice = d.ventas.indexWhere((v) => v['id'] == r.id);
+        if (indice < 0) continue;
+        final venta = d.ventas[indice];
+        if (r.estado != 'rechazada') {
+          d.ventas[indice] = {...venta, 'estado': 'enviada'};
+          continue;
+        }
+        final payload = Map<String, dynamic>.of(venta['payload'] as Map<String, dynamic>);
+        if (r.codigo == 'conflicto') {
+          // Otro teléfono ya ocupó esta fila. Se busca la siguiente libre entre todas las ventas del día.
+          final fecha = payload['fecha'] as String;
+          final otras = _ventasEn(d, fecha, fecha).where((v) => v.id != r.id).toList();
+          final posicion = siguientePosicion(otras);
+          final filaAnterior = payload['fila'];
+          payload['hoja'] = posicion.hoja;
+          payload['fila'] = posicion.fila;
+          d.ventas[indice] = {
+            ...venta,
+            'estado': 'pendiente',
+            'payload': payload,
+            'aviso': {
+              'id': r.id,
+              'tipo': 'fila',
+              'cedula': payload['cedula'],
+              'filaAnterior': filaAnterior,
+              'hoja': posicion.hoja,
+              'fila': posicion.fila,
+            },
+          };
+          reasignadas++;
+        } else {
+          // Otro motivo (por ejemplo, el límite de tanques): no se cuenta como vendida y se avisa.
+          d.ventas[indice] = {
+            ...venta,
+            'estado': 'rechazada',
+            'aviso': {
+              'id': r.id,
+              'tipo': 'rechazo',
+              'cedula': payload['cedula'],
+              'mensaje': r.mensaje ?? 'La venta no se pudo guardar.',
+            },
+          };
+        }
+      }
+      return reasignadas;
+    });
   }
 
   Future<void> _quitarRutaFoto(String id) => _almacen.modificar((d) {
@@ -167,6 +244,8 @@ List<Venta> _ventasEn(Datos datos, String desde, String hasta) {
     porId[venta['id'] as String] = venta;
   }
   for (final local in datos.ventas) {
+    // Una venta que el servidor no aceptó no cuenta como vendida (se avisa al vendedor).
+    if (local['estado'] == 'rechazada') continue;
     final payload = local['payload'] as Map<String, dynamic>;
     porId[payload['id'] as String] = _desdePayload(payload);
   }
@@ -219,3 +298,37 @@ bool _sinRed(ApiException error) => error.codigo == 'sin_conexion' || error.codi
 
 String _iso(DateTime f) =>
     '${f.year.toString().padLeft(4, '0')}-${f.month.toString().padLeft(2, '0')}-${f.day.toString().padLeft(2, '0')}';
+
+/// Aviso para el vendedor: una venta cambió de fila, o el servidor no la aceptó.
+class AvisoVenta {
+  const AvisoVenta({
+    required this.id,
+    required this.tipo,
+    required this.cedula,
+    this.filaAnterior,
+    this.hoja,
+    this.fila,
+    this.mensaje,
+  });
+
+  final String id;
+  final String tipo; // fila | rechazo
+  final String cedula;
+  final int? filaAnterior;
+  final int? hoja;
+  final int? fila;
+  final String? mensaje;
+
+  factory AvisoVenta.desdeJson(Map<String, dynamic> venta) {
+    final aviso = venta['aviso'] as Map<String, dynamic>;
+    return AvisoVenta(
+      id: aviso['id'] as String,
+      tipo: aviso['tipo'] as String,
+      cedula: aviso['cedula'] as String,
+      filaAnterior: aviso['filaAnterior'] as int?,
+      hoja: aviso['hoja'] as int?,
+      fila: aviso['fila'] as int?,
+      mensaje: aviso['mensaje'] as String?,
+    );
+  }
+}
