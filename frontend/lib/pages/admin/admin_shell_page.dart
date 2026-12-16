@@ -149,7 +149,17 @@ class _Logo extends StatelessWidget {
         borderRadius: BorderRadius.all(Radius.circular(12)),
         border: Border(bottom: BorderSide(color: AdminTema.amarillo, width: 4)),
       ),
-      child: Image.asset('assets/vepagas.png', height: 64),
+      child: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image(image: AssetImage('assets/logo_marca.png'), height: 48),
+            SizedBox(width: 9),
+            Image(image: AssetImage('assets/logo_nombre.png'), height: 16),
+          ],
+        ),
+      ),
     );
   }
 }
