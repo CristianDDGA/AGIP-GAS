@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
-import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
-import '../../services/api_exception.dart';
+import '../../utils/hojas_pdf.dart';
 import '../../utils/vendedor_tema.dart';
 import '../../widgets/aviso.dart';
 
@@ -56,15 +55,16 @@ class _ImprimirVendedorPageState extends ConsumerState<ImprimirVendedorPage> {
   Future<void> _imprimir() async {
     setState(() => _ocupado = true);
     try {
-      final token = ref.read(sesionProvider).value!.token;
-      final bytes = await ref.read(ventasServiceProvider).hojasPdf(token, _iso(_desde), _iso(_hasta));
+      // El PDF se arma en el teléfono con las ventas guardadas: no necesita internet.
+      final ventas = await ref.read(ventasEntreProvider((_iso(_desde), _iso(_hasta))).future);
+      final bytes = await generarHojasPdf(ventas);
       if (!mounted) return;
       await Printing.layoutPdf(
         name: 'hojas_${_iso(_desde)}_${_iso(_hasta)}.pdf',
         onLayout: (_) async => bytes,
       );
-    } on ApiException catch (error) {
-      if (mounted) await avisarError(context, error.mensaje);
+    } catch (error) {
+      if (mounted) await avisarError(context, 'No se pudo preparar las hojas. Intenta de nuevo.');
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }

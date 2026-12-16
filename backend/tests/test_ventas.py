@@ -133,21 +133,41 @@ class Registro(unittest.TestCase):
 
 class Anulacion(unittest.TestCase):
     BASE = {"registro_id": 1, "vendedor_id": 7}
+    # la línea del día: estaba en la fila 2 de la hoja 1
+    REGISTRO = {"id": 1, "hoja": 1, "fecha": "2026-12-16", "fila": 2, "vendedor_id": 7}
 
     def _anular(self, usuario, filas):
         anulador = VentaService(BaseDatosFalsa(filas), None, None, Anuladora())
         return anulador.anular(usuario, ID)
 
+    def test_al_quedar_vacia_la_linea_salen_de_la_hoja_y_las_siguientes_suben(self):
+        cursor_filas = [self.BASE, self.REGISTRO, {"cantidad": 1}, {"tanques": 0},
+                        {"id": 5, "fila": 3}, {"id": 6, "fila": 4}]
+        anulador = VentaService(BaseDatosFalsa(cursor_filas), None, None, Anuladora())
+        self.assertEqual(anulador.anular(VENDEDOR, ID), "anulada")
+        consultas = anulador._db.cursor.consultas
+        self.assertTrue(any("SET fila_original = fila, fila = NULL" in sql for sql, _ in consultas))
+        subidas = [params for sql, params in consultas if "SET fila = fila - 1" in sql]
+        self.assertEqual(subidas, [(5,), (6,)], msg="de la fila más baja a la más alta")
+
+    def test_si_quedan_tanques_la_linea_se_queda_en_la_hoja(self):
+        cursor_filas = [self.BASE, self.REGISTRO, {"cantidad": 1}, {"tanques": 1}]
+        anulador = VentaService(BaseDatosFalsa(cursor_filas), None, None, Anuladora())
+        self.assertEqual(anulador.anular(VENDEDOR, ID), "anulada")
+        consultas = anulador._db.cursor.consultas
+        self.assertFalse(any("fila = NULL" in sql for sql, _ in consultas))
+
     def test_vendedor_anula_su_venta(self):
-        self.assertEqual(self._anular(VENDEDOR, [self.BASE, {"cantidad": 2}]), "anulada")
+        self.assertEqual(self._anular(VENDEDOR, [self.BASE, self.REGISTRO, {"cantidad": 2}, {"tanques": 0}]),
+                         "anulada")
 
     def test_no_se_anula_dos_veces(self):
         # el UPDATE condicional no devuelve fila: la venta ya estaba anulada
-        self.assertEqual(self._anular(VENDEDOR, [self.BASE, None]), "ya_anulada")
+        self.assertEqual(self._anular(VENDEDOR, [self.BASE, self.REGISTRO, None]), "ya_anulada")
 
     def test_otro_vendedor_recibe_no_encontrado(self):
         with self.assertRaises(Exception) as ctx:
-            self._anular(OTRO, [self.BASE])
+            self._anular(OTRO, [self.BASE, self.REGISTRO])
         self.assertEqual(ctx.exception.estado, 404)
 
     def test_venta_inexistente_no_encontrada(self):
@@ -156,7 +176,8 @@ class Anulacion(unittest.TestCase):
         self.assertEqual(ctx.exception.estado, 404)
 
     def test_administrador_puede_anular_cualquiera(self):
-        self.assertEqual(self._anular(ADMIN, [self.BASE, {"cantidad": 2}]), "anulada")
+        self.assertEqual(self._anular(ADMIN, [self.BASE, self.REGISTRO, {"cantidad": 2}, {"tanques": 0}]),
+                         "anulada")
 
 
 if __name__ == "__main__":

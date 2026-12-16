@@ -135,7 +135,8 @@ class AnulacionesLote(unittest.TestCase):
         from tests.fakes import BaseDatosFalsa
         base = {"registro_id": 1, "vendedor_id": 7}
         # 1.ª: base + venta anulada ahora; 2.ª: otra venta de otro vendedor (404)
-        filas = [base, {"cantidad": 2}, {"registro_id": 2, "vendedor_id": 9}]
+        registro = {"id": 1, "hoja": 1, "fecha": "2026-12-16", "fila": 2, "vendedor_id": 7}
+        filas = [base, registro, {"cantidad": 2}, {"tanques": 1}, {"registro_id": 2, "vendedor_id": 9}]
         servicio = VentaService(BaseDatosFalsa(filas), None, None, FakeAuditoria())
         resultados = servicio.anular_lote(VENDEDOR, [ID, self.ID_2])
         self.assertEqual(resultados[0]["estado"], "anulada")

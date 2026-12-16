@@ -15,6 +15,8 @@ dependencies:
   go_router: 18.1.1
   http: 1.4.0
   image_picker: ^1.2.4
+  path_provider: ^2.1.6
+  pdf: ^3.13.1
   printing: ^5.15.1
   uuid: ^4.7.0
 dev_dependencies:
@@ -27,3 +29,4 @@ flutter:
   assets:
     - assets/logo_marca.png
     - assets/logo_nombre.png
+    - assets/plantilla_hoja.pdf
