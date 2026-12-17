@@ -102,15 +102,17 @@ class ApiClient {
         codigo: 'tiempo_agotado',
         mensaje: 'El servidor tardó demasiado. Intenta de nuevo en un momento.',
       );
-    } on SocketException {
-      throw const ApiException(
+    } on SocketException catch (error) {
+      // El detalle técnico (por ejemplo "Failed host lookup") ayuda a saber si falla el DNS, la red o el servidor.
+      final detalle = error.osError?.message.isNotEmpty == true ? error.osError!.message : error.message;
+      throw ApiException(
         codigo: 'sin_conexion',
-        mensaje: 'No hay conexión con el servidor. Revisa tu internet.',
+        mensaje: 'No hay conexión con el servidor. Revisa tu internet. ($detalle)',
       );
-    } on http.ClientException {
-      throw const ApiException(
+    } on http.ClientException catch (error) {
+      throw ApiException(
         codigo: 'sin_conexion',
-        mensaje: 'No se pudo conectar con el servidor.',
+        mensaje: 'No se pudo conectar con el servidor. (${error.message})',
       );
     }
   }

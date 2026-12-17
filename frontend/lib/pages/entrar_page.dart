@@ -8,7 +8,6 @@ import '../services/api_exception.dart';
 
 const _amarillo = Color(0xFFFACC15);
 const _amarilloOscuro = Color(0xFFEAB308);
-const _amarilloSuave = Color(0xFFFEF9C3);
 const _rojo = Color(0xFFBE123C);
 const _gris = Color(0xFF2E3244);
 const _grisTexto = Color(0xFF4B5263);
@@ -161,101 +160,122 @@ class _EntrarPageState extends ConsumerState<EntrarPage> {
 
   Widget _vistaWeb(BuildContext context) {
     return Scaffold(
-      backgroundColor: _gris,
-      body: Stack(
+      backgroundColor: Colors.white,
+      body: LayoutBuilder(
+        builder: (context, restricciones) {
+          final ancha = restricciones.maxWidth >= 900;
+          return Row(
+            children: [
+              if (ancha) Expanded(child: _panelMarcaWeb()),
+              Expanded(child: _panelIngresoWeb(redondeado: ancha)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _panelMarcaWeb() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Positioned(
-            top: -60,
-            right: -50,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: const BoxDecoration(color: _amarillo, shape: BoxShape.circle),
+          Image.asset('assets/logo_marca.png', height: 150),
+          const SizedBox(height: 22),
+          Image.asset('assets/logo_nombre.png', height: 46),
+        ],
+      ),
+    );
+  }
+
+  Widget _panelIngresoWeb({required bool redondeado}) {
+    return ClipRRect(
+      borderRadius: redondeado
+          ? const BorderRadius.only(topLeft: Radius.circular(56), bottomLeft: Radius.circular(56))
+          : BorderRadius.zero,
+      child: Container(
+        color: _gris,
+        child: Stack(
+          children: [
+            Positioned(
+              top: -70,
+              right: -50,
+              child: Container(
+                width: 230,
+                height: 230,
+                decoration: const BoxDecoration(color: _amarillo, shape: BoxShape.circle),
+              ),
             ),
-          ),
-          Positioned(
-            left: -40,
-            bottom: -50,
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: const BoxDecoration(color: _rojo, shape: BoxShape.circle),
+            Positioned(
+              left: -60,
+              bottom: -60,
+              child: Container(
+                width: 210,
+                height: 210,
+                decoration: const BoxDecoration(color: _rojo, shape: BoxShape.circle),
+              ),
             ),
-          ),
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        Expanded(child: _panelMarca()),
-                        Expanded(child: _panelFormulario()),
-                      ],
-                    ),
-                  ),
+            Positioned(
+              left: 36,
+              top: 36,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(color: _amarillo, shape: BoxShape.circle),
+              ),
+            ),
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: _tarjetaIngresoWeb(),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _panelMarca() {
+  Widget _tarjetaIngresoWeb() {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _logoCirculo(size: 64, fondo: _amarillo),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Panel del administrador', style: _poppins(24, FontWeight.w600, _gris)),
-              const SizedBox(height: 8),
-              Text(
-                'Ventas, hojas de registro y precios del día.',
-                style: _poppins(13, FontWeight.w400, _grisTexto),
-              ),
-            ],
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(32, 32, 32, 28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 32, offset: Offset(0, 14))],
       ),
-    );
-  }
-
-  Widget _panelFormulario() {
-    return Container(
-      color: _amarilloSuave,
-      padding: const EdgeInsets.all(32),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('Iniciar sesión', style: _poppins(20, FontWeight.w600, _gris)),
-          const SizedBox(height: 20),
-          _campo(
-            controlador: _usuario,
-            etiqueta: 'Usuario',
-            icono: Icons.person_outline,
-            siguiente: true,
+          Text(
+            'Bienvenido a VEPAGAS',
+            textAlign: TextAlign.center,
+            style: _poppins(13, FontWeight.w400, _negro),
           ),
-          const SizedBox(height: 12),
-          _campo(
+          const SizedBox(height: 6),
+          Text(
+            'Iniciar sesión',
+            textAlign: TextAlign.center,
+            style: _poppins(30, FontWeight.w600, _negro),
+          ),
+          const SizedBox(height: 24),
+          Text('Usuario', style: _poppins(13, FontWeight.w500, _negro)),
+          const SizedBox(height: 6),
+          _campoWeb(controlador: _usuario, sugerencia: 'Usuario', siguiente: true),
+          const SizedBox(height: 16),
+          Text('Clave', style: _poppins(13, FontWeight.w500, _negro)),
+          const SizedBox(height: 6),
+          _campoWeb(
             controlador: _clave,
-            etiqueta: 'Clave',
-            icono: Icons.lock_outline,
+            sugerencia: 'Clave',
             oculto: !_mostrarClave,
             alEnviar: _entrar,
             sufijo: IconButton(
-              icon: Icon(_mostrarClave ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: _grisTexto),
+              icon: Icon(_mostrarClave ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: _grisTexto, size: 20),
               tooltip: _mostrarClave ? 'Ocultar clave' : 'Mostrar clave',
               onPressed: () => setState(() => _mostrarClave = !_mostrarClave),
             ),
@@ -264,9 +284,50 @@ class _EntrarPageState extends ConsumerState<EntrarPage> {
             const SizedBox(height: 12),
             Text(_error!, style: _poppins(12, FontWeight.w400, const Color(0xFFA8001C))),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           _botonEntrar(),
+          const SizedBox(height: 14),
+          Text(
+            'Panel del administrador',
+            textAlign: TextAlign.center,
+            style: _poppins(11, FontWeight.w400, _grisTexto),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _campoWeb({
+    required TextEditingController controlador,
+    required String sugerencia,
+    bool oculto = false,
+    bool siguiente = false,
+    VoidCallback? alEnviar,
+    Widget? sufijo,
+  }) {
+    final borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFA1A1AA)),
+    );
+    return TextField(
+      controller: controlador,
+      obscureText: oculto,
+      textInputAction: siguiente ? TextInputAction.next : TextInputAction.done,
+      onSubmitted: alEnviar == null ? null : (_) => alEnviar(),
+      style: _poppins(14, FontWeight.w400, _negro),
+      decoration: InputDecoration(
+        hintText: sugerencia,
+        hintStyle: _poppins(13, FontWeight.w400, const Color(0xFF8A8F9B)),
+        suffixIcon: sufijo,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: borde,
+        enabledBorder: borde,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _rojo, width: 2),
+        ),
       ),
     );
   }
