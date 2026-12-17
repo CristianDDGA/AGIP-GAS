@@ -2,7 +2,7 @@
     <!-- Sin este permiso el APK de release no puede abrir conexiones al servidor. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="agip_app"
+        android:label="VEPAGAS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
