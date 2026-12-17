@@ -116,6 +116,50 @@ class AdminExtra(unittest.TestCase):
                                           headers=self.cabecera("admin", CLAVE_ADMIN)).status_code, 404)
 
 
+class CambiarPin(unittest.TestCase):
+    """El administrador pone un PIN nuevo cuando un vendedor lo olvida."""
+
+    setUp = AdminExtra.setUp
+    cabecera = AdminExtra.cabecera
+
+    def entrar(self, clave):
+        return self.cliente.post("/api/sesion", json={"usuario": "vendedor1", "clave": clave, "dispositivo": "Telefono"})
+
+    def test_el_pin_nuevo_funciona_y_el_viejo_ya_no(self):
+        r = self.cliente.post("/api/vendedores/2/pin", json={"pin": "654321"},
+                              headers=self.cabecera("admin", CLAVE_ADMIN))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.entrar("654321").status_code, 200)
+        self.assertEqual(self.entrar(PIN).status_code, 401)
+
+    def test_queda_en_auditoria_sin_guardar_el_pin(self):
+        self.cliente.post("/api/vendedores/2/pin", json={"pin": "654321"},
+                          headers=self.cabecera("admin", CLAVE_ADMIN))
+        self.assertIn((1, "vendedor.pin", "id=2"), self.auditoria.registros)
+        self.assertFalse(any("654321" in str(r) for r in self.auditoria.registros))
+
+    def test_limpia_el_bloqueo_por_intentos_fallidos(self):
+        self.usuarios.registrar_fallo(2, bloqueo_hasta=None)
+        self.cliente.post("/api/vendedores/2/pin", json={"pin": "654321"},
+                          headers=self.cabecera("admin", CLAVE_ADMIN))
+        vendedor = self.usuarios.buscar_por_id(2)
+        self.assertEqual((vendedor.intentos_fallidos, vendedor.bloqueado_hasta), (0, None))
+
+    def test_rechaza_un_pin_que_no_tiene_seis_digitos(self):
+        for pin in ("12345", "1234567", "abcdef", "12 456"):
+            r = self.cliente.post("/api/vendedores/2/pin", json={"pin": pin},
+                                  headers=self.cabecera("admin", CLAVE_ADMIN))
+            self.assertEqual(r.status_code, 400, pin)
+        self.assertEqual(self.entrar(PIN).status_code, 200, "el PIN anterior sigue valiendo")
+
+    def test_solo_el_admin_y_solo_para_vendedores(self):
+        self.assertEqual(self.cliente.post("/api/vendedores/2/pin", json={"pin": "654321"},
+                                           headers=self.cabecera("vendedor1", PIN)).status_code, 403)
+        self.assertEqual(self.cliente.post("/api/vendedores/1/pin", json={"pin": "654321"},
+                                           headers=self.cabecera("admin", CLAVE_ADMIN)).status_code, 404)
+        self.assertEqual(self.cliente.post("/api/vendedores/2/pin", json={"pin": "654321"}).status_code, 401)
+
+
 class PdfVendedor(unittest.TestCase):
     """El vendedor imprime solo sus hojas; el administrador, todas."""
 

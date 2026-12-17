@@ -127,6 +127,12 @@ class AdminService {
     await _api.put('/vendedores/$id', cuerpo: {'nombre': nombre}, token: token);
   }
 
+  /// Pone un PIN nuevo (por ejemplo si el vendedor lo olvidó). Devuelve cuántos teléfonos se cerraron.
+  Future<int> cambiarPin(String token, int id, String pin) async {
+    final datos = await _api.post('/vendedores/$id/pin', cuerpo: {'pin': pin}, token: token);
+    return datos['telefonos_revocados'] as int? ?? 0;
+  }
+
   /// Historial de cambios de precio, del más reciente al más antiguo.
   Future<List<PrecioHistorial>> historialPrecios(String token) async {
     final datos = await _api.get('/precio/historial', token: token);

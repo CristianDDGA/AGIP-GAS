@@ -213,10 +213,12 @@ class _DialogoEditar extends ConsumerStatefulWidget {
 class _DialogoEditarState extends ConsumerState<_DialogoEditar> {
   late bool _activo = widget.vendedor.activo;
   late final TextEditingController _nombre = TextEditingController(text: widget.vendedor.nombre);
+  final TextEditingController _pin = TextEditingController();
 
   @override
   void dispose() {
     _nombre.dispose();
+    _pin.dispose();
     super.dispose();
   }
 
@@ -241,6 +243,29 @@ class _DialogoEditarState extends ConsumerState<_DialogoEditar> {
       }
       ref.invalidate(vendedoresAdminProvider);
       if (mounted) avisarExito(context, 'Cambios guardados', 'Los datos del vendedor se actualizaron.');
+    } on ApiException catch (error) {
+      if (mounted) avisarError(context, error.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _cambiarPin() async {
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    try {
+      final token = ref.read(sesionProvider).value!.token;
+      final n = await ref.read(adminServiceProvider).cambiarPin(token, widget.vendedor.id, _pin.text.trim());
+      _pin.clear();
+      if (mounted) {
+        avisarExito(
+          context,
+          'PIN cambiado',
+          'Entrégale el PIN nuevo a ${widget.vendedor.nombre}. Se cerraron $n sesión(es) anteriores en sus teléfonos.',
+        );
+      }
     } on ApiException catch (error) {
       if (mounted) avisarError(context, error.mensaje);
     } finally {
@@ -286,7 +311,34 @@ class _DialogoEditarState extends ConsumerState<_DialogoEditar> {
             value: _activo,
             onChanged: _ocupado ? null : (v) => setState(() => _activo = v),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          const Text('Cambiar PIN', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: 340,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _pin,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    inputFormatters: [filtroDigitos, LengthLimitingTextInputFormatter(6)],
+                    maxLength: 6,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(isDense: true, counterText: '', hintText: 'PIN nuevo de 6 dígitos'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: AdminTema.botonSecundario(),
+                  onPressed: _ocupado || _pin.text.trim().length != 6 ? null : _cambiarPin,
+                  child: const Text('Cambiar'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton(
             style: AdminTema.botonSecundario(),
             onPressed: _ocupado ? null : _cerrarTelefonos,

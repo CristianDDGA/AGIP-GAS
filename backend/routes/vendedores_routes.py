@@ -49,6 +49,15 @@ def renombrar(vendedor_id):
     return jsonify(_vista(vendedor))
 
 
+@bp.post("/<int:vendedor_id>/pin")
+@rol_requerido("admin")
+def cambiar_pin(vendedor_id):
+    datos = cuerpo_json()
+    revisar_json(datos)
+    revocados = current_app.extensions["vendedor_service"].cambiar_pin(g.usuario, vendedor_id, datos)
+    return jsonify({"telefonos_revocados": revocados})
+
+
 @bp.post("/<int:vendedor_id>/revocar")
 @rol_requerido("admin")
 def revocar(vendedor_id):

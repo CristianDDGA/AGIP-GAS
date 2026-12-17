@@ -54,6 +54,11 @@ class FakeUsuarios:
     def limpiar_fallos(self, usuario_id):
         self.filas[usuario_id] = replace(self.filas[usuario_id], intentos_fallidos=0, bloqueado_hasta=None)
 
+    def cambiar_clave(self, usuario_id, clave_hash):
+        self.filas[usuario_id] = replace(
+            self.filas[usuario_id], clave_hash=clave_hash, intentos_fallidos=0, bloqueado_hasta=None
+        )
+
     def desactivar(self, usuario_id):
         self.filas[usuario_id] = replace(self.filas[usuario_id], activo=False)
 

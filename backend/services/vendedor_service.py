@@ -49,6 +49,15 @@ class VendedorService:
         self._auditoria.registrar(admin.id, "vendedor.renombrado", f"id={vendedor.id}")
         return self._usuarios.buscar_por_id(vendedor.id)
 
+    def cambiar_pin(self, admin: Usuario, vendedor_id: int, datos: dict) -> int:
+        """Pone un PIN nuevo (por ejemplo si el vendedor lo olvidó). Corta sus teléfonos y devuelve cuántos."""
+        vendedor = self._buscar_vendedor(vendedor_id)
+        pin = pin_valido(datos)
+        self._usuarios.cambiar_clave(vendedor.id, hash_clave(pin))
+        revocados = self._dispositivos.revocar_de_usuario(vendedor.id, self._ahora())
+        self._auditoria.registrar(admin.id, "vendedor.pin", f"id={vendedor.id}")  # nunca se guarda el PIN
+        return revocados
+
     def revocar_telefonos(self, admin: Usuario, vendedor_id: int) -> int:
         vendedor = self._buscar_vendedor(vendedor_id)
         revocados = self._dispositivos.revocar_de_usuario(vendedor.id, self._ahora())

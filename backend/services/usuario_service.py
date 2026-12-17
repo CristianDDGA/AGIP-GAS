@@ -66,3 +66,11 @@ class UsuarioService:
     def cambiar_activo(self, usuario_id: int, activo: bool) -> None:
         with self._db.transaccion() as cur:
             cur.execute("UPDATE usuarios SET activo = %s WHERE id = %s", (activo, usuario_id))
+
+    def cambiar_clave(self, usuario_id: int, clave_hash: str) -> None:
+        """Guarda la clave nueva (ya con hash) y limpia los intentos fallidos y el bloqueo."""
+        with self._db.transaccion() as cur:
+            cur.execute(
+                "UPDATE usuarios SET clave_hash = %s, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = %s",
+                (clave_hash, usuario_id),
+            )
