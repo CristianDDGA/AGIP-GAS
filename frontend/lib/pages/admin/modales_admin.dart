@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../models/venta.dart';
+import '../../services/ventas_service.dart';
 import '../../utils/admin_tema.dart';
 import '../../utils/visor_pdf.dart';
 
@@ -81,9 +82,9 @@ Future<void> mostrarHoja(
   required List<Venta> ventas,
   Future<void> Function(Venta venta)? onAnular,
 }) {
-  // Una fila la ocupa la venta vigente. Una anulada solo se muestra si ninguna vigente quedó en su fila
-  // (al anular, las filas siguientes suben y pueden ocupar la fila de la anulada).
-  final porFila = {for (final v in ventas.where((v) => !v.anulada)) v.fila: v};
+  // Una fila es una línea: las compras de la misma cédula se suman en ella. Una anulada solo se muestra si
+  // ninguna línea vigente quedó en su fila (al anular, las filas siguientes suben y pueden ocupar su lugar).
+  final lineaEn = {for (final l in agruparLineas(ventas)) l.fila: l};
   final anuladaEn = {for (final v in ventas.where((v) => v.anulada)) v.fila: v};
   final vigentes = ventas.where((v) => !v.anulada);
   final total = vigentes.fold<int>(0, (s, v) => s + v.totalCentavos);
@@ -95,8 +96,8 @@ Future<void> mostrarHoja(
         child: Text(t, style: estilo ?? celda, textAlign: TextAlign.center),
       );
 
-  Widget boton(Venta? v, BuildContext contexto) {
-    if (v == null || v.anulada || onAnular == null) return c('');
+  Widget boton(Venta v, BuildContext contexto, {required bool variasCompras}) {
+    final etiqueta = variasCompras ? 'Anular ${v.cantidad} · ${v.formaPago}' : 'Anular';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: OutlinedButton(
@@ -109,16 +110,29 @@ Future<void> mostrarHoja(
           final ok = await confirmar(
             contexto,
             titulo: 'Anular venta',
-            mensaje: 'La fila ${v.fila} (cédula ${v.cedula}) quedará marcada como ANULADA en la hoja. '
-                'Esta acción no se puede deshacer desde el panel.',
+            mensaje: variasCompras
+                ? 'Se anulará la compra de ${v.cantidad} tanque(s) en ${v.formaPago} de la cédula ${v.cedula} '
+                    '(fila ${v.fila}). Las demás compras de esa cédula siguen en la hoja. '
+                    'Esta acción no se puede deshacer desde el panel.'
+                : 'La fila ${v.fila} (cédula ${v.cedula}) quedará marcada como ANULADA en la hoja. '
+                    'Esta acción no se puede deshacer desde el panel.',
             aceptar: 'Anular',
           );
           if (!ok || !contexto.mounted) return;
-          await onAnular(v);
+          await onAnular!(v);
           if (contexto.mounted) Navigator.pop(contexto);
         },
-        child: const Text('Anular', style: TextStyle(fontSize: 12)),
+        child: Text(etiqueta, style: const TextStyle(fontSize: 12)),
       ),
+    );
+  }
+
+  Widget botones(LineaHoja? linea, BuildContext contexto) {
+    if (linea == null || onAnular == null) return c('');
+    final varias = linea.ventas.length > 1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final v in linea.ventas) boton(v, contexto, variasCompras: varias)],
     );
   }
 
@@ -141,7 +155,7 @@ Future<void> mostrarHoja(
           ],
         ),
         for (var i = 1; i <= 20; i++)
-          if (!porFila.containsKey(i) && anuladaEn.containsKey(i))
+          if (!lineaEn.containsKey(i) && anuladaEn.containsKey(i))
             TableRow(children: [
               c('$i'),
               c('ANULADA', estilo: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AdminTema.error)),
@@ -157,13 +171,13 @@ Future<void> mostrarHoja(
             TableRow(children: [
               c('$i'),
               c(''),
-              c(porFila[i]?.cedula ?? ''),
+              c(lineaEn[i]?.cedula ?? ''),
               c(''),
-              c(porFila[i] == null ? '' : '${porFila[i]!.cantidad}'),
-              c(porFila[i] == null ? '' : dolares(porFila[i]!.precioCentavos)),
-              c(porFila[i] == null ? '' : dolares(porFila[i]!.totalCentavos)),
+              c(lineaEn[i] == null ? '' : '${lineaEn[i]!.cantidad}'),
+              c(lineaEn[i] == null ? '' : dolares(lineaEn[i]!.unitarioCentavos)),
+              c(lineaEn[i] == null ? '' : dolares(lineaEn[i]!.totalCentavos)),
               c(''),
-              boton(porFila[i], contexto),
+              botones(lineaEn[i], contexto),
             ]),
         TableRow(children: [
           c(''),

@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../models/venta.dart';
+import '../services/ventas_service.dart';
 
 /// Hoja de registro oficial armada en el teléfono, para imprimir sin internet.
 ///
@@ -48,19 +49,18 @@ Future<Uint8List> generarHojasPdf(List<Venta> ventas) async {
   return documento.save();
 }
 
-/// Una hoja: su fecha, su número y sus ventas vigentes, ya ordenadas por fila.
+/// Una hoja: su fecha, su número y sus líneas vigentes (una por cédula), ya ordenadas por fila.
 class _Hoja {
   _Hoja(this.fecha, this.filas);
 
   final String fecha;
-  final List<Venta> filas;
+  final List<LineaHoja> filas;
 }
 
 List<_Hoja> _agrupar(List<Venta> ventas) {
-  final grupos = <(String, int), List<Venta>>{};
-  for (final venta in ventas) {
-    if (venta.anulada) continue;
-    grupos.putIfAbsent((venta.fechaVenta, venta.hoja), () => []).add(venta);
+  final grupos = <(String, int), List<LineaHoja>>{};
+  for (final linea in agruparLineas(ventas)) {
+    grupos.putIfAbsent((linea.fecha, linea.hoja), () => []).add(linea);
   }
   final claves = grupos.keys.toList()
     ..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
@@ -79,16 +79,15 @@ pw.Page _pagina(pw.ImageProvider fondo, PdfPageFormat formato, _Hoja? hoja) {
 
   if (hoja != null) {
     cuadros.add(_texto(118, 150, 77, _fechaDdMmAaaa(hoja.fecha)));
-    for (final venta in hoja.filas) {
-      if (venta.fila < 1 || venta.fila > _filas) continue;
-      final y = _centroFila(venta.fila);
-      final unitario = venta.cantidad == 0 ? 0 : venta.totalCentavos ~/ venta.cantidad;
-      cuadros.add(_celda(_colCedula, y, venta.cedula));
-      cuadros.add(_celda(_colCantidad, y, '${venta.cantidad}'));
-      cuadros.add(_celda(_colUnit, y, _dinero(unitario)));
-      cuadros.add(_celda(_colTotal, y, _dinero(venta.totalCentavos)));
-      cantidadTotal += venta.cantidad;
-      importeTotal += venta.totalCentavos;
+    for (final linea in hoja.filas) {
+      if (linea.fila < 1 || linea.fila > _filas) continue;
+      final y = _centroFila(linea.fila);
+      cuadros.add(_celda(_colCedula, y, linea.cedula));
+      cuadros.add(_celda(_colCantidad, y, '${linea.cantidad}'));
+      cuadros.add(_celda(_colUnit, y, _dinero(linea.unitarioCentavos)));
+      cuadros.add(_celda(_colTotal, y, _dinero(linea.totalCentavos)));
+      cantidadTotal += linea.cantidad;
+      importeTotal += linea.totalCentavos;
     }
     cuadros.add(_celda((459.0, 480.0), _yTotal, '$cantidadTotal', negrita: true));
     cuadros.add(_celda(_colTotal, _yTotal, _dinero(importeTotal), negrita: true));

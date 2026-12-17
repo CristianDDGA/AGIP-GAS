@@ -5,6 +5,7 @@ import '../../controllers/sesion_controller.dart';
 import '../../controllers/ventas_controller.dart';
 import '../../data/repositorio_ventas.dart';
 import '../../models/venta.dart';
+import '../../services/ventas_service.dart';
 import '../../utils/dinero.dart';
 import '../../utils/vendedor_tema.dart';
 
@@ -100,10 +101,34 @@ class _Contenido extends StatelessWidget {
     final transferencia = total - efectivo;
 
     final hojaActual = ventas.isEmpty ? 1 : ventas.map((v) => v.hoja).reduce((a, b) => a > b ? a : b);
-    final deLaHoja = ventas.where((v) => v.hoja == hojaActual).toList()..sort((a, b) => b.fila.compareTo(a.fila));
-    // Las anuladas ya no ocupan lugar en la hoja (las demás suben), así que no cuentan.
-    final ocupadas = deLaHoja.where((v) => !v.anulada).length;
-    final recientes = deLaHoja.take(5).toList();
+    final deLaHoja = ventas.where((v) => v.hoja == hojaActual).toList();
+    // Una cédula es una sola línea aunque tenga varias compras, y las anuladas no ocupan lugar.
+    final lineas = agruparLineas(deLaHoja);
+    final ocupadas = lineas.length;
+    final items = <_ItemHoja>[
+      for (final l in lineas)
+        _ItemHoja(
+          fila: l.fila,
+          cedula: l.cedula,
+          cantidad: l.cantidad,
+          totalCentavos: l.totalCentavos,
+          forma: l.formasPago,
+        ),
+      for (final v in deLaHoja.where((v) => v.anulada))
+        _ItemHoja(
+          fila: v.fila,
+          cedula: v.cedula,
+          cantidad: v.cantidad,
+          totalCentavos: v.totalCentavos,
+          forma: v.formaPago,
+          anulada: true,
+        ),
+    ]..sort((a, b) {
+        final porFila = b.fila.compareTo(a.fila);
+        if (porFila != 0) return porFila;
+        return (a.anulada ? 1 : 0) - (b.anulada ? 1 : 0);
+      });
+    final recientes = items.take(5).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,7 +232,7 @@ class _Contenido extends StatelessWidget {
                   child: Text('Todavía no hay ventas hoy.', textAlign: TextAlign.center,
                       style: TextStyle(color: VendedorTema.mutado)),
                 ),
-              for (final v in recientes) _FilaVenta(venta: v),
+              for (final item in recientes) _FilaVenta(item: item),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: alVender,
@@ -263,14 +288,33 @@ class _Dato extends StatelessWidget {
   }
 }
 
-class _FilaVenta extends StatelessWidget {
-  const _FilaVenta({required this.venta});
+/// Lo que se muestra en cada fila de la hoja: una línea vigente (cédula con sus compras sumadas) o una anulada.
+class _ItemHoja {
+  const _ItemHoja({
+    required this.fila,
+    required this.cedula,
+    required this.cantidad,
+    required this.totalCentavos,
+    required this.forma,
+    this.anulada = false,
+  });
 
-  final Venta venta;
+  final int fila;
+  final String cedula;
+  final int cantidad;
+  final int totalCentavos;
+  final String forma;
+  final bool anulada;
+}
+
+class _FilaVenta extends StatelessWidget {
+  const _FilaVenta({required this.item});
+
+  final _ItemHoja item;
 
   @override
   Widget build(BuildContext context) {
-    final anulada = venta.anulada;
+    final anulada = item.anulada;
     final estilo = TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w700,
@@ -286,22 +330,22 @@ class _FilaVenta extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: VendedorTema.tinta, borderRadius: BorderRadius.circular(10)),
-            child: Text('${venta.fila}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            child: Text('${item.fila}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(venta.cedula, style: estilo),
+                Text(item.cedula, style: estilo),
                 Text(
-                  '${venta.cantidad} tanque(s) · ${venta.formaPago}${anulada ? ' · ANULADA' : ''}',
+                  '${item.cantidad} tanque(s) · ${item.forma}${anulada ? ' · ANULADA' : ''}',
                   style: const TextStyle(color: VendedorTema.mutado, fontSize: 12),
                 ),
               ],
             ),
           ),
-          Text(formatoDolares(venta.totalCentavos), style: estilo),
+          Text(formatoDolares(item.totalCentavos), style: estilo),
         ],
       ),
     );

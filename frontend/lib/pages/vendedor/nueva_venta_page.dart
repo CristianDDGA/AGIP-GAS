@@ -230,7 +230,8 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
     final configuracion = ref.watch(configuracionProvider);
     final ventasHoy = ref.watch(ventasHoyProvider);
     final listo = configuracion.value != null && ventasHoy.value != null;
-    final posicion = siguientePosicion(ventasHoy.value ?? const []);
+    final posicion = posicionParaCedula(ventasHoy.value ?? const [], _cedula.text);
+    final yaTieneFila = (ventasHoy.value ?? const []).any((v) => !v.anulada && v.cedula == _cedula.text);
 
     if (_registro != null) return _resultado(_registro!);
 
@@ -246,7 +247,10 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text('Nueva venta', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              Text('Fila Nro. ${posicion.fila} de la hoja ${posicion.hoja}',
+              Text(
+                  yaTieneFila
+                      ? 'Esta cédula ya está en la fila Nro. ${posicion.fila} de la hoja ${posicion.hoja}: los tanques se suman.'
+                      : 'Fila Nro. ${posicion.fila} de la hoja ${posicion.hoja}',
                   style: const TextStyle(color: VendedorTema.mutado, fontSize: 13)),
               const SizedBox(height: 14),
               Tarjeta(

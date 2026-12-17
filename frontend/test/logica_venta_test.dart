@@ -65,4 +65,55 @@ void main() {
     final p = siguientePosicion(ventas);
     expect((p.hoja, p.fila), (2, 1));
   });
+
+  test('una cédula que ya tiene fila hoy usa esa misma fila', () {
+    final ventas = [_ventaDe('1712340007', 1), _ventaDe('1500124100', 2)];
+    final p = posicionParaCedula(ventas, '1500124100');
+    expect((p.hoja, p.fila), (1, 2));
+  });
+
+  test('una cédula nueva va en la siguiente fila libre', () {
+    final ventas = [_ventaDe('1712340007', 1), _ventaDe('1500124100', 2)];
+    final p = posicionParaCedula(ventas, '1550007999');
+    expect((p.hoja, p.fila), (1, 3));
+  });
+
+  test('si la compra de la cédula está anulada, ya no tiene fila', () {
+    final p = posicionParaCedula([_ventaDe('1500124100', 1, anulada: true)], '1500124100');
+    expect((p.hoja, p.fila), (1, 1));
+  });
+
+  test('las compras de una misma cédula forman una sola línea con los tanques sumados', () {
+    final lineas = agruparLineas([
+      _ventaDe('1500124100', 2, cantidad: 2),
+      _ventaDe('1500124100', 2, cantidad: 1, forma: 'Transferencia'),
+      _ventaDe('1550007999', 1, cantidad: 3),
+    ]);
+    expect(lineas.length, 2);
+    expect((lineas[0].fila, lineas[0].cedula, lineas[0].cantidad), (1, '1550007999', 3));
+    expect((lineas[1].fila, lineas[1].cedula, lineas[1].cantidad), (2, '1500124100', 3));
+    expect(lineas[1].totalCentavos, 495);
+    expect(lineas[1].unitarioCentavos, 165);
+    expect(lineas[1].formasPago, 'Efectivo + Transferencia');
+  });
+
+  test('las ventas anuladas no entran en ninguna línea', () {
+    final lineas = agruparLineas([_ventaDe('1500124100', 1, anulada: true)]);
+    expect(lineas, isEmpty);
+  });
 }
+
+Venta _ventaDe(String cedula, int fila, {int cantidad = 1, String forma = 'Efectivo', bool anulada = false}) => Venta(
+      id: '$cedula-$fila-$cantidad-$forma',
+      vendedorId: 1,
+      fechaVenta: '2026-12-14',
+      cedula: cedula,
+      hoja: 1,
+      fila: fila,
+      cantidad: cantidad,
+      precioCentavos: 165,
+      totalCentavos: 165 * cantidad,
+      formaPago: forma,
+      anulada: anulada,
+      requiereRevision: false,
+    );

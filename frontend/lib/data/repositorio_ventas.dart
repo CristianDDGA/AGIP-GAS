@@ -286,17 +286,23 @@ Map<String, Map<String, dynamic>> _filasDelDia(Datos datos) {
 }
 
 /// Número de fila de cada venta vigente, sin huecos: por hoja y día, en el orden de su fila.
+/// Las compras de una misma cédula forman una sola línea y comparten el número.
 Map<String, int> _numerosCompactos(Map<String, Map<String, dynamic>> filas) {
-  final grupos = <String, List<Map<String, dynamic>>>{};
-  for (final fila in filas.values) {
-    if (fila['anulada'] == true) continue;
-    grupos.putIfAbsent('${fila['fecha_venta']}|${fila['hoja']}', () => []).add(fila);
+  final grupos = <String, Map<String, List<Map<String, dynamic>>>>{};
+  for (final venta in filas.values) {
+    if (venta['anulada'] == true) continue;
+    final hoja = grupos.putIfAbsent('${venta['fecha_venta']}|${venta['hoja']}', () => {});
+    hoja.putIfAbsent(venta['cedula'] as String, () => []).add(venta);
   }
   final numeros = <String, int>{};
-  for (final grupo in grupos.values) {
-    grupo.sort((a, b) => (a['fila'] as int).compareTo(b['fila'] as int));
-    for (var i = 0; i < grupo.length; i++) {
-      numeros[grupo[i]['id'] as String] = i + 1;
+  for (final lineas in grupos.values) {
+    int primera(List<Map<String, dynamic>> linea) =>
+        linea.map((v) => v['fila'] as int).reduce((a, b) => a < b ? a : b);
+    final ordenadas = lineas.values.toList()..sort((a, b) => primera(a).compareTo(primera(b)));
+    for (var i = 0; i < ordenadas.length; i++) {
+      for (final venta in ordenadas[i]) {
+        numeros[venta['id'] as String] = i + 1;
+      }
     }
   }
   return numeros;

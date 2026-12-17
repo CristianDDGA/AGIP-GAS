@@ -161,7 +161,7 @@ void main() {
     servidor.filasOcupadas.add(2);
     // Una venta anterior del día ya ocupa la fila 1.
     servidor.copia.add({
-      'id': 'uno', 'fecha_venta': _hoy, 'vendedor_id': 2, 'cedula': '1712345675', 'hoja': 1, 'fila': 1,
+      'id': 'uno', 'fecha_venta': _hoy, 'vendedor_id': 2, 'cedula': '1712345683', 'hoja': 1, 'fila': 1,
       'cantidad': 1, 'precio_centavos': 165, 'total_centavos': 165, 'forma_pago': 'Efectivo',
       'anulada': false, 'requiere_revision': false,
     });
@@ -238,5 +238,19 @@ void main() {
     final ventas = {for (final v in await repo.ventasEntre(_hoy, _hoy)) v.id: v};
     expect((ventas['v1']!.fila, ventas['v3']!.fila), (1, 2), reason: 'la fila 3 sube a la 2');
     expect((ventas['v2']!.anulada, ventas['v2']!.fila), (true, 2), reason: 'la anulada muestra su fila original');
+  });
+
+  test('dos compras de la misma cédula quedan en una sola fila y la siguiente cédula no deja hueco', () async {
+    servidor.sinRed = true;
+    await repo.registrarVenta(payload: _payload('a1', fila: 1, cedula: '1550007999'));
+    // La app anterior le daba una fila nueva a cada compra: aquí quedan en las filas 2 y 3.
+    await repo.registrarVenta(payload: _payload('a2', fila: 2, cedula: '1500124100'));
+    await repo.registrarVenta(payload: _payload('a3', fila: 3, cedula: '1500124100'));
+    await repo.registrarVenta(payload: _payload('a4', fila: 4, cedula: '1712345675'));
+
+    final ventas = {for (final v in await repo.ventasEntre(_hoy, _hoy)) v.id: v};
+    expect(ventas['a1']!.fila, 1);
+    expect((ventas['a2']!.fila, ventas['a3']!.fila), (2, 2), reason: 'la misma cédula comparte la fila');
+    expect(ventas['a4']!.fila, 3, reason: 'sin huecos');
   });
 }
