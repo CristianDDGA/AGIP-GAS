@@ -74,10 +74,41 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
   }
 
   Future<void> _elegirFoto() async {
-    final imagen = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (imagen == null) return;
-    final bytes = await imagen.readAsBytes();
-    setState(() => _fotoBytes = bytes);
+    final origen = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (contexto) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(contexto, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Elegir de la galería'),
+              onTap: () => Navigator.pop(contexto, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (origen == null) return;
+    try {
+      // Se reduce la imagen para que quede por debajo de los 2 MB que acepta el servidor.
+      final imagen = await ImagePicker().pickImage(
+        source: origen,
+        imageQuality: 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (imagen == null) return;
+      final bytes = await imagen.readAsBytes();
+      if (mounted) setState(() => _fotoBytes = bytes);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo abrir la cámara o la galería. Revisa los permisos de la app.');
+    }
   }
 
   Future<void> _guardar(Configuracion config, PosicionHoja posicion) async {
@@ -319,7 +350,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                       OutlinedButton.icon(
                         onPressed: _elegirFoto,
                         icon: const Icon(Icons.photo_camera_outlined),
-                        label: Text(_fotoBytes == null ? 'Elegir foto del comprobante' : 'Cambiar foto'),
+                        label: Text(_fotoBytes == null ? 'Tomar o elegir foto del comprobante' : 'Cambiar foto'),
                       ),
                       if (_fotoBytes != null) ...[
                         const SizedBox(height: 10),
