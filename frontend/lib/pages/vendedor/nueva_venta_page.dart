@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -105,6 +106,9 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
       );
       if (imagen == null) return;
       final bytes = await imagen.readAsBytes();
+      try {
+        await File(imagen.path).delete(); // no dejar una copia sin cifrar de la foto
+      } catch (_) {}
       if (mounted) setState(() => _fotoBytes = bytes);
     } catch (_) {
       if (mounted) setState(() => _error = 'No se pudo abrir la cámara o la galería. Revisa los permisos de la app.');

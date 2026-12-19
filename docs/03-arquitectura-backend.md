@@ -104,11 +104,13 @@ Ver la tabla completa en `backend/README.md`. Resumen:
 | Fuga de secretos | Variables de entorno (`backend/.env`, que Git ignora, o el panel de Render) |
 | Base expuesta por la API automática de Supabase | RLS activo y sin políticas; solo el backend se conecta |
 
-## 9. Pendiente
-1. **Datos reales en el panel del administrador:** revisar anuladas, totales y fotos con ventas reales (la base no tenía ventas al revisarla).
-2. **Cifrado de los datos locales del teléfono:** no implementado.
-3. **Sesión revocada sin conexión:** la app muestra la copia guardada hasta que el vendedor vuelve a iniciar sesión.
-4. **Anulación sin conexión:** si otra venta cambia la hoja mientras el teléfono está offline, la fila puede no coincidir al sincronizar. Aceptado como límite conocido.
+## 9. Antes de operar y límites
+- **Datos del teléfono:** cifrados (AES-256-GCM), una carpeta por vendedor; la clave está en el almacén seguro de Android.
+- **Sesión rechazada (401):** la app vuelve al ingreso y conserva las ventas sin enviar.
+- **Filas:** el servidor nunca deja huecos; al recibir una venta usa como mucho la fila siguiente a la última.
+- **Respaldo:** un JSON por día en `AGIP-GAS Respaldos` (Drive), como mucho cada 5 minutos tras un cambio, y desde el panel con «Respaldar ahora». No incluye claves ni PIN. Se restaura en una base vacía con `backend/scripts/restaurar_respaldo.py`.
+- **Firma del APK:** clave propia en `android/key.properties` (fuera de git). Guardar copia del almacén `.jks`: sin él no se pueden actualizar las apps instaladas.
+- **Límite conocido:** el plan gratuito de Render se duerme; el primer ingreso puede tardar un minuto.
 
 ## 9b. Google Drive
 - Cliente OAuth de tipo **Aplicación de escritorio**, con el permiso `drive.file` (la app solo ve lo que ella crea). La app está publicada en Google Auth Platform.

@@ -32,7 +32,17 @@ class RepositorioVentas {
 
   /// Marca una venta como anulada en el teléfono. Se envía al servidor en la próxima sincronización.
   Future<void> anular(String ventaId) => _almacen.modificar((d) {
-        if (!d.anulaciones.contains(ventaId)) d.anulaciones.add(ventaId);
+        if (d.anulaciones.contains(ventaId)) return;
+        final todas = _filasDelDia(d);
+        d.anulaciones.add(ventaId);
+        final venta = todas[ventaId];
+        if (venta == null || venta['anulada'] == true) return;
+        final quedaLinea = todas.values.any((v) =>
+            v['id'] != ventaId &&
+            v['anulada'] != true &&
+            v['cedula'] == venta['cedula'] &&
+            v['fecha_venta'] == venta['fecha_venta']);
+        if (!quedaLinea) _subirFilas(d, venta);
       });
 
   /// Ventas entre dos fechas (AAAA-MM-DD), incluidas las anuladas, combinando la copia del servidor
@@ -67,14 +77,20 @@ class RepositorioVentas {
     // se le asigna la siguiente fila libre, se reenvía y se avisa al vendedor.
     for (var intento = 0; conectado && intento < 3; intento++) {
       // Se envía el número que el vendedor vio al registrar la venta.
-      final pendientes = await _almacen.leer((d) => [
-            for (final v in d.ventas)
-              if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
-          ]);
-      if (pendientes.isEmpty) break;
+      final (anuladas, vivas) = await _almacen.leer((d) {
+        final todas = [
+          for (final v in d.ventas)
+            if (v['estado'] == 'pendiente') v['payload'] as Map<String, dynamic>,
+        ];
+        return (
+          [for (final p in todas) if (d.anulaciones.contains(p['id'])) p],
+          [for (final p in todas) if (!d.anulaciones.contains(p['id'])) p],
+        );
+      });
+      if (anuladas.isEmpty && vivas.isEmpty) break;
       var reasignadas = 0;
-      for (var i = 0; conectado && i < pendientes.length; i += _tamanoLote) {
-        final lote = pendientes.sublist(i, min(i + _tamanoLote, pendientes.length));
+
+      Future<void> enviar(List<Map<String, dynamic>> lote) async {
         try {
           final resultados = await _servicio.enviarLote(token, lote);
           // Antes de elegir otra fila hay que saber qué filas ocupó el servidor (otros teléfonos).
@@ -84,6 +100,17 @@ class RepositorioVentas {
           // Sin red, o cualquier otro error: la venta queda pendiente y se intenta de nuevo más tarde.
           if (_sinRed(error)) conectado = false;
         }
+      }
+
+      // Las que se anularon antes de enviarse van primero, una a una y anulándose enseguida,
+      // para que no ocupen fila ni tanques cuando lleguen las demás.
+      for (final payload in anuladas) {
+        if (!conectado) break;
+        await enviar([payload]);
+        if (conectado) conectado = await _enviarAnulaciones(token);
+      }
+      for (var i = 0; conectado && i < vivas.length; i += _tamanoLote) {
+        await enviar(vivas.sublist(i, min(i + _tamanoLote, vivas.length)));
       }
       if (reasignadas == 0) break;
     }
@@ -224,6 +251,8 @@ class RepositorioVentas {
             },
           };
           reasignadas++;
+          // Si de todos modos está anulada, el cambio de fila no le interesa al vendedor.
+          if (d.anulaciones.contains(r.id)) d.ventas[indice].remove('aviso');
         } else {
           // Otro motivo (por ejemplo, el límite de tanques): no se cuenta como vendida y se avisa.
           d.ventas[indice] = {
@@ -246,6 +275,27 @@ class RepositorioVentas {
         final indice = d.ventas.indexWhere((v) => v['id'] == id);
         if (indice >= 0) d.ventas[indice] = {...d.ventas[indice], 'foto': null};
       });
+}
+
+/// Una línea salió de la hoja por una anulación: las filas siguientes suben, igual que en el servidor.
+void _subirFilas(Datos d, Map<String, dynamic> quitada) {
+  final fecha = quitada['fecha_venta'];
+  final hoja = quitada['hoja'];
+  final fila = quitada['fila'] as int;
+  bool sube(Map<String, dynamic> venta, String campoFecha) =>
+      !d.anulaciones.contains(venta['id']) &&
+      venta[campoFecha] == fecha &&
+      venta['hoja'] == hoja &&
+      (venta['fila'] as int) > fila;
+
+  for (final local in d.ventas) {
+    final payload = local['payload'] as Map<String, dynamic>;
+    if (sube(payload, 'fecha')) local['payload'] = {...payload, 'fila': (payload['fila'] as int) - 1};
+  }
+  d.servidor = [
+    for (final v in d.servidor)
+      v['anulada'] != true && sube(v, 'fecha_venta') ? {...v, 'fila': (v['fila'] as int) - 1} : v,
+  ];
 }
 
 /// Une la copia del servidor con las ventas del teléfono. Lo del teléfono tiene prioridad.

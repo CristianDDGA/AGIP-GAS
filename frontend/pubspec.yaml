@@ -1,13 +1,14 @@
 name: agip_app
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
   crypto: ^3.0.8
+  cryptography: ^2.9.0
   flutter:
     sdk: flutter
   flutter_riverpod: 3.4.2

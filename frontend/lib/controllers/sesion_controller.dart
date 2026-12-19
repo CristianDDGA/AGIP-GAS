@@ -18,8 +18,29 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
 final sesionProvider = AsyncNotifierProvider<SesionController, Sesion?>(SesionController.new);
 
 class SesionController extends AsyncNotifier<Sesion?> {
+  /// Mensaje para la pantalla de ingreso cuando el servidor cerró la sesión.
+  String? aviso;
+  bool _cerrando = false;
+
   @override
-  Future<Sesion?> build() => ref.read(tokenStorageProvider).leer();
+  Future<Sesion?> build() {
+    ref.read(apiProvider).alVencerSesion = _vencer;
+    return ref.read(tokenStorageProvider).leer();
+  }
+
+  /// El servidor ya no acepta el token (sesión revocada, vencida o cuenta desactivada).
+  /// Las ventas sin enviar siguen guardadas en el teléfono.
+  Future<void> _vencer(String token) async {
+    if (_cerrando || state.value?.token != token) return;
+    _cerrando = true;
+    try {
+      aviso = 'Tu sesión se cerró. Vuelve a entrar; las ventas sin enviar siguen guardadas.';
+      await ref.read(tokenStorageProvider).borrar();
+      state = const AsyncData(null);
+    } finally {
+      _cerrando = false;
+    }
+  }
 
   Future<void> iniciar({required String usuario, required String clave}) async {
     final sesion = await ref.read(authServiceProvider).iniciar(
@@ -37,12 +58,14 @@ class SesionController extends AsyncNotifier<Sesion?> {
         mensaje: 'La versión web es solo para el administrador. Los vendedores usan la app del teléfono.',
       );
     }
+    aviso = null;
     await ref.read(tokenStorageProvider).guardar(sesion);
     state = AsyncData(sesion);
   }
 
   Future<void> cerrar() async {
     final actual = state.value;
+    _cerrando = true;
     if (actual != null) {
       try {
         await ref.read(authServiceProvider).cerrar(actual.token);
@@ -52,6 +75,7 @@ class SesionController extends AsyncNotifier<Sesion?> {
     }
     await ref.read(tokenStorageProvider).borrar();
     state = const AsyncData(null);
+    _cerrando = false;
   }
 
   String _nombreDispositivo() {

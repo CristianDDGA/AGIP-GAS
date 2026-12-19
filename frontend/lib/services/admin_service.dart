@@ -127,6 +127,12 @@ class AdminService {
     await _api.put('/vendedores/$id', cuerpo: {'nombre': nombre}, token: token);
   }
 
+  /// Copia de seguridad de la base en Drive. Devuelve el nombre del archivo.
+  Future<String> respaldar(String token) async {
+    final datos = await _api.post('/reportes/respaldo', token: token);
+    return datos['archivo'] as String;
+  }
+
   /// Pone un PIN nuevo (por ejemplo si el vendedor lo olvidó). Devuelve cuántos teléfonos se cerraron.
   Future<int> cambiarPin(String token, int id, String pin) async {
     final datos = await _api.post('/vendedores/$id/pin', cuerpo: {'pin': pin}, token: token);

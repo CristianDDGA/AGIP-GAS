@@ -79,6 +79,16 @@ def hojas_pdf():
     )
 
 
+@bp.post("/respaldo")
+@rol_requerido("admin")
+def respaldar():
+    """Copia de seguridad de la base en Drive, en el momento."""
+    servicio = current_app.extensions.get("respaldo_service")
+    if servicio is None:
+        raise datos_invalidos("Google Drive no está configurado en este servidor.")
+    return jsonify({"archivo": servicio.respaldar()})
+
+
 @bp.post("/drive")
 @rol_requerido("admin")
 def subir_a_drive():

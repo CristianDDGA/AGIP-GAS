@@ -9,8 +9,11 @@ import 'sesion_controller.dart';
 
 final ventasServiceProvider = Provider<VentasService>((ref) => VentasService(ref.watch(apiProvider)));
 
-/// Carpeta privada del teléfono donde se guardan las ventas pendientes.
-final almacenProvider = FutureProvider<AlmacenLocal>((ref) => AlmacenLocal.abrir());
+/// Carpeta privada (cifrada) del vendedor donde se guardan las ventas pendientes.
+final almacenProvider = FutureProvider<AlmacenLocal>((ref) {
+  final usuario = ref.watch(sesionProvider.select((s) => s.value?.usuario));
+  return AlmacenLocal.abrir(usuario ?? '');
+});
 
 final repositorioProvider = FutureProvider<RepositorioVentas>((ref) async {
   final almacen = await ref.watch(almacenProvider.future);

@@ -191,6 +191,23 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
     }
   }
 
+  Future<void> _respaldar() async {
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    try {
+      final archivo = await ref.read(adminServiceProvider).respaldar(_token);
+      if (mounted) {
+        avisarExito(context, 'Respaldo guardado', 'Se guardó $archivo en la carpeta AGIP-GAS Respaldos de tu Drive.');
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
   Future<void> _reintentarFotos() async {
     setState(() {
       _ocupado = true;
@@ -292,6 +309,11 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
                     onPressed: _ocupado ? null : _reintentarFotos,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Reintentar fotos pendientes'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _ocupado ? null : _respaldar,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Respaldar ahora'),
                   ),
                 ],
               ),

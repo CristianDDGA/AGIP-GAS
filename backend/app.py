@@ -6,7 +6,7 @@ Punto de entrada:
 """
 from __future__ import annotations
 
-from flask import Flask
+from flask import Flask, request
 from flask_cors import CORS
 
 from config import Settings
@@ -25,6 +25,7 @@ from services.auth_service import AuthService
 from services.comprobante_service import ComprobanteService
 from services.drive_service import crear_cliente
 from services.reporte_drive_service import ReporteDriveService
+from services.respaldo_service import RespaldoService
 from services.cuenta_service import CuentaService
 from services.dispositivo_service import DispositivoService
 from services.precio_service import PrecioService
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None, db=None, servicios: dict | None
         por_defecto["comprobante_service"] = ComprobanteService(db, cliente_drive)
         if cliente_drive is not None:
             por_defecto["reporte_drive_service"] = ReporteDriveService(db, cliente_drive)
+            por_defecto["respaldo_service"] = RespaldoService(db, cliente_drive)
     servicios = {**por_defecto, **(servicios or {})}
 
     app = Flask(__name__)
@@ -77,6 +79,16 @@ def create_app(settings: Settings | None = None, db=None, servicios: dict | None
         respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
         if respuesta.mimetype == "application/json":
             respuesta.headers.setdefault("Cache-Control", "no-store")  # datos de sesión: nunca en cachés
+        return respuesta
+
+    cambian_datos = tuple(f"{API_PREFIX}/{r}" for r in ("ventas", "precio", "cuenta", "vendedores"))
+
+    @app.after_request
+    def respaldar_cambios(respuesta):
+        respaldo = app.extensions.get("respaldo_service")
+        if (respaldo and request.method in ("POST", "PUT") and respuesta.status_code < 400
+                and request.path.startswith(cambian_datos)):
+            respaldo.programar()
         return respuesta
 
     app.register_blueprint(health_bp, url_prefix=f"{API_PREFIX}/salud")

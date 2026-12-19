@@ -97,7 +97,9 @@ class VentaService:
     def _sumar_tanques(self, cur, vendedor_id: int, venta: dict) -> int:
         cur.execute(
             "INSERT INTO registros_diarios (cedula, fecha, tanques, vendedor_id, hoja, fila) "
-            "VALUES (%s, %s, %s, %s, %s, %s) "
+            # Nunca se deja un hueco en la hoja: como mucho, la fila siguiente a la última ocupada.
+            "VALUES (%s, %s, %s, %s, %s, LEAST(%s, (SELECT COALESCE(MAX(fila), 0) + 1 FROM registros_diarios "
+            "WHERE vendedor_id = %s AND fecha = %s AND hoja = %s))) "
             "ON CONFLICT (cedula, fecha) DO UPDATE SET tanques = registros_diarios.tanques + EXCLUDED.tanques, "
             "hoja = CASE WHEN registros_diarios.fila IS NULL THEN EXCLUDED.hoja ELSE registros_diarios.hoja END, "
             "fila_original = CASE WHEN registros_diarios.fila IS NULL THEN NULL ELSE registros_diarios.fila_original END, "
@@ -105,7 +107,7 @@ class VentaService:
             "WHERE registros_diarios.tanques + EXCLUDED.tanques <= %s "
             "RETURNING id",
             (venta["cedula"], venta["fecha"], venta["cantidad"], vendedor_id, venta["hoja"], venta["fila"],
-             L.TANQUES_MAX_POR_DIA),
+             vendedor_id, venta["fecha"], venta["hoja"], L.TANQUES_MAX_POR_DIA),
         )
         fila = cur.fetchone()
         if fila is None:  # solo ocurre cuando la cédula ya llegó al máximo ese día

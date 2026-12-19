@@ -1,29 +1,64 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Lo que el vendedor guarda en el teléfono: ventas pendientes de enviar, anulaciones pendientes,
 /// una copia de sus ventas del servidor y la última configuración (precio y cuenta).
 ///
+/// Los datos y las fotos se guardan cifrados (AES-256-GCM). La clave vive en el almacén seguro de Android.
+/// Cada vendedor tiene su carpeta: en un teléfono compartido no se mezclan las ventas.
+///
 /// Todas las lecturas y escrituras van en serie, para que la pantalla y la sincronización
 /// no se pisen al modificar los mismos datos.
 class AlmacenLocal {
-  AlmacenLocal(this._carpeta);
+  /// Sin `clave` (solo en pruebas) no cifra.
+  AlmacenLocal(this._carpeta, {SecretKey? clave}) : _clave = clave;
 
   final Directory _carpeta;
+  final SecretKey? _clave;
+  static final _cifrado = AesGcm.with256bits();
   Future<void> _turno = Future.value();
 
   /// Abre (y crea si hace falta) la carpeta privada de la app.
-  static Future<AlmacenLocal> abrir() async {
+  static Future<AlmacenLocal> abrir(String usuario) async {
     final base = await getApplicationDocumentsDirectory();
-    final carpeta = Directory('${base.path}/agip_vendedor');
+    final nombre = usuario.toLowerCase().replaceAll(RegExp('[^a-z0-9_]'), '');
+    final carpeta = Directory('${base.path}/agip_vendedor/${nombre.isEmpty ? 'local' : nombre}');
     await carpeta.create(recursive: true);
-    return AlmacenLocal(carpeta);
+    return AlmacenLocal(carpeta, clave: await _claveDelTelefono());
   }
 
-  File get _archivo => File('${_carpeta.path}/datos.json');
+  /// Clave de cifrado de este teléfono; se crea la primera vez.
+  static Future<SecretKey> _claveDelTelefono() async {
+    const almacen = FlutterSecureStorage();
+    var texto = await almacen.read(key: 'datos.clave');
+    if (texto == null) {
+      final azar = Random.secure();
+      texto = base64Encode(List<int>.generate(32, (_) => azar.nextInt(256)));
+      await almacen.write(key: 'datos.clave', value: texto);
+    }
+    return SecretKey(base64Decode(texto));
+  }
+
+  Future<List<int>> _cifrar(List<int> bytes) async {
+    final clave = _clave;
+    if (clave == null) return bytes;
+    return (await _cifrado.encrypt(bytes, secretKey: clave)).concatenation();
+  }
+
+  Future<List<int>> _descifrar(List<int> bytes) async {
+    final clave = _clave;
+    if (clave == null) return bytes;
+    final caja = SecretBox.fromConcatenation(bytes, nonceLength: 12, macLength: 16);
+    return _cifrado.decrypt(caja, secretKey: clave);
+  }
+
+  File get _archivo => File('${_carpeta.path}/datos.bin');
 
   /// Ejecuta `cambio` con los datos actuales y guarda el resultado, sin solapar otros cambios.
   Future<T> modificar<T>(T Function(Datos datos) cambio) {
@@ -46,12 +81,19 @@ class AlmacenLocal {
 
   Future<Datos> _leer() async {
     if (!await _archivo.exists()) return Datos.vacio();
-    return Datos.desdeJson(jsonDecode(await _archivo.readAsString()) as Map<String, dynamic>);
+    try {
+      final texto = utf8.decode(await _descifrar(await _archivo.readAsBytes()));
+      return Datos.desdeJson(jsonDecode(texto) as Map<String, dynamic>);
+    } catch (_) {
+      // No se puede leer (clave perdida o archivo dañado): se aparta, sin borrarlo, y se empieza de nuevo.
+      await _archivo.rename('${_archivo.path}.danado-${DateTime.now().millisecondsSinceEpoch}');
+      return Datos.vacio();
+    }
   }
 
   Future<void> _escribir(Datos datos) async {
     final temporal = File('${_archivo.path}.tmp');
-    await temporal.writeAsString(jsonEncode(datos.aJson()), flush: true);
+    await temporal.writeAsBytes(await _cifrar(utf8.encode(jsonEncode(datos.aJson()))), flush: true);
     await temporal.rename(_archivo.path);
   }
 
@@ -60,13 +102,18 @@ class AlmacenLocal {
     final dir = Directory('${_carpeta.path}/fotos');
     await dir.create(recursive: true);
     final archivo = File('${dir.path}/$ventaId.jpg');
-    await archivo.writeAsBytes(bytes, flush: true);
+    await archivo.writeAsBytes(await _cifrar(bytes), flush: true);
     return archivo.path;
   }
 
   Future<Uint8List?> leerFoto(String ruta) async {
     final archivo = File(ruta);
-    return await archivo.exists() ? archivo.readAsBytes() : null;
+    if (!await archivo.exists()) return null;
+    try {
+      return Uint8List.fromList(await _descifrar(await archivo.readAsBytes()));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> borrarFoto(String ruta) async {

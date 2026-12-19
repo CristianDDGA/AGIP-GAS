@@ -29,6 +29,12 @@ class _EntrarPageState extends ConsumerState<EntrarPage> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _error = ref.read(sesionProvider.notifier).aviso;
+  }
+
+  @override
   void dispose() {
     _usuario.dispose();
     _clave.dispose();

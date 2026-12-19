@@ -14,6 +14,9 @@ class ApiClient {
   final String baseUrl;
   final http.Client _cliente;
 
+  /// Se llama cuando el servidor ya no acepta el token de una petición (401).
+  void Function(String token)? alVencerSesion;
+
   Future<Map<String, dynamic>> get(String ruta, {String? token}) =>
       _enviar('GET', ruta, token: token);
 
@@ -32,7 +35,7 @@ class ApiClient {
     final cabeceras = <String, String>{if (token != null) 'Authorization': 'Bearer $token'};
     try {
       final respuesta = await _cliente.get(uri, headers: cabeceras).timeout(tiempoEsperaApi);
-      if (respuesta.statusCode >= 400) _leer(respuesta); // lanza el error con su mensaje
+      if (respuesta.statusCode >= 400) _leer(respuesta, token); // lanza el error con su mensaje
       return respuesta;
     } on TimeoutException {
       throw const ApiException(codigo: 'tiempo_agotado', mensaje: 'El servidor tardó demasiado. Intenta de nuevo.');
@@ -60,7 +63,7 @@ class ApiClient {
       final respuesta = await _cliente
           .put(uri, headers: cabeceras, body: contenido)
           .timeout(tiempoEsperaApi);
-      return _leer(respuesta);
+      return _leer(respuesta, token);
     } on TimeoutException {
       throw const ApiException(codigo: 'tiempo_agotado', mensaje: 'El servidor tardó demasiado. Intenta de nuevo.');
     } on SocketException {
@@ -96,7 +99,7 @@ class ApiClient {
             .post(uri, headers: cabeceras, body: codificado)
             .timeout(tiempoEsperaApi);
       }
-      return _leer(respuesta);
+      return _leer(respuesta, token);
     } on TimeoutException {
       throw const ApiException(
         codigo: 'tiempo_agotado',
@@ -117,7 +120,7 @@ class ApiClient {
     }
   }
 
-  Map<String, dynamic> _leer(http.Response respuesta) {
+  Map<String, dynamic> _leer(http.Response respuesta, String? token) {
     Map<String, dynamic> datos = {};
     try {
       final decodificado = jsonDecode(utf8.decode(respuesta.bodyBytes));
@@ -126,6 +129,7 @@ class ApiClient {
       // respuesta sin JSON: se trata como error genérico más abajo
     }
     if (respuesta.statusCode >= 400) {
+      if (respuesta.statusCode == 401 && token != null) alVencerSesion?.call(token);
       final reintentar = int.tryParse(respuesta.headers['retry-after'] ?? '');
       throw ApiException(
         codigo: datos['error'] as String? ?? 'error_interno',

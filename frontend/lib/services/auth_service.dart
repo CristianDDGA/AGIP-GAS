@@ -21,6 +21,7 @@ class AuthService {
       token: datos['token'] as String,
       rol: datos['rol'] as String,
       nombre: datos['nombre'] as String? ?? usuario,
+      usuario: usuario.trim().toLowerCase(),
     );
   }
 
