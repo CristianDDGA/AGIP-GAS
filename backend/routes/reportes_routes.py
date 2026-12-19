@@ -6,6 +6,7 @@ from datetime import timedelta
 from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from services.reporte_service import ReporteService
+from utils.hoja_excel import generar_excel
 from utils.hoja_pdf import generar_pdf
 
 from utils import validaciones as v
@@ -75,6 +76,24 @@ def hojas_pdf():
     return Response(
         generar_pdf(hojas),
         mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
+    )
+
+
+@bp.get("/hojas.xlsx")
+@rol_requerido("admin")
+def hojas_excel():
+    """Las mismas hojas que el PDF, en Excel: una pestaña por hoja."""
+    hoy = hoy_ecuador()
+    desde = v.fecha_iso(request.args.get("desde", hoy.isoformat()), "desde")
+    hasta = v.fecha_iso(request.args.get("hasta", hoy.isoformat()), "hasta")
+    if desde > hasta or (hasta - desde).days > 62:
+        raise datos_invalidos("El rango de fechas no es válido (máximo dos meses para las hojas).")
+    hojas = ReporteService(current_app.extensions["db"]).hojas(desde, hasta)
+    nombre = f"hojas_{desde.isoformat()}_{hasta.isoformat()}.xlsx"
+    return Response(
+        generar_excel(hojas),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{nombre}"', "Cache-Control": "no-store"},
     )
 

@@ -182,8 +182,9 @@ class AdminService {
         .toList();
   }
 
-  Future<Uint8List> reporteCsv(String token, String desde, String hasta) async {
-    final respuesta = await _api.getArchivo('/reportes/ventas.csv?desde=$desde&hasta=$hasta', token: token);
+  /// Las hojas oficiales en Excel, con el mismo formato que el PDF.
+  Future<Uint8List> hojasExcel(String token, String desde, String hasta) async {
+    final respuesta = await _api.getArchivo('/reportes/hojas.xlsx?desde=$desde&hasta=$hasta', token: token);
     return respuesta.bodyBytes;
   }
 

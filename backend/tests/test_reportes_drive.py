@@ -88,7 +88,8 @@ class SubidaDiaria(unittest.TestCase):
         self.assertEqual(resultado["estado"], "subido")
         carpetas = [(l[1], l[2]) for l in drive.llamadas if l[0] == "CARPETA"]
         self.assertEqual(carpetas, [("AGIP-GAS Reportes", "root"), ("2026", "id1"), ("12-diciembre", "id2")])
-        self.assertEqual(drive.llamadas[-1][:2], ("SUBIR", "2026-12-13_hojas.pdf"))
+        self.assertEqual([l[1] for l in drive.llamadas if l[0] == "SUBIR"],
+                         ["2026-12-13_hojas.pdf", "2026-12-13_hojas.xlsx"])
 
     def test_si_el_archivo_existe_se_reemplaza(self):
         drive = DriveFalso()
@@ -96,7 +97,7 @@ class SubidaDiaria(unittest.TestCase):
         servicio.subir_dia(date(2026, 12, 13))
         drive.llamadas.clear()
         servicio.subir_dia(date(2026, 12, 13))
-        self.assertEqual([l[0] for l in drive.llamadas if l[0] in ("SUBIR", "REEMPLAZAR")], ["REEMPLAZAR"])
+        self.assertEqual([l[0] for l in drive.llamadas if l[0] in ("SUBIR", "REEMPLAZAR")], ["REEMPLAZAR", "REEMPLAZAR"])
 
     def test_dia_sin_ventas_no_crea_nada(self):
         drive = DriveFalso()

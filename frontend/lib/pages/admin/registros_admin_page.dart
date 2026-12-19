@@ -137,7 +137,7 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
     }
   }
 
-  Future<void> _csv() async {
+  Future<void> _excel() async {
     final desde = fechaIso(_desde);
     final hasta = fechaIso(_hasta);
     setState(() {
@@ -145,9 +145,10 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
       _error = null;
     });
     try {
-      final bytes = await ref.read(adminServiceProvider).reporteCsv(_token, desde, hasta);
-      descargarArchivo('registros_${desde}_$hasta.csv', bytes, 'text/csv');
-      if (mounted) avisarExito(context, 'Descarga lista', 'Se descargaron ${_ventas.length} registros en el archivo CSV.');
+      final bytes = await ref.read(adminServiceProvider).hojasExcel(_token, desde, hasta);
+      descargarArchivo('hojas_${desde}_$hasta.xlsx', bytes,
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (mounted) avisarExito(context, 'Descarga lista', 'Se descargaron las hojas en Excel, una por pestaña.');
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.mensaje);
     } finally {
@@ -162,7 +163,7 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
       context,
       titulo: 'Subir hojas a Google Drive',
       mensaje: 'Se subirán $cantidad ${cantidad == 1 ? 'hoja' : 'hojas'} del $desde al $hasta a la carpeta '
-          'AGIP-GAS Reportes de tu Google Drive. Si ya existían, se reemplazan.',
+          'AGIP-GAS Reportes de tu Google Drive, en PDF y en Excel. Si ya existían, se reemplazan.',
       aceptar: 'Subir',
     );
     if (!ok || !mounted) return;
@@ -296,9 +297,9 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
                     label: Text('Imprimir $numeroHojas $textoHojas'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: _ocupado || _ventas.isEmpty ? null : _csv,
+                    onPressed: _ocupado || numeroHojas == 0 ? null : _excel,
                     icon: const Icon(Icons.download_outlined),
-                    label: const Text('Descargar registros (CSV)'),
+                    label: const Text('Descargar Excel'),
                   ),
                   OutlinedButton.icon(
                     onPressed: _ocupado || numeroHojas == 0 ? null : () => _drive(numeroHojas),
@@ -319,7 +320,7 @@ class _RegistrosAdminPageState extends ConsumerState<RegistrosAdminPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Imprimir, CSV y Drive incluyen a todos los vendedores del rango.',
+                'Imprimir, Excel y Drive incluyen a todos los vendedores del rango.',
                 style: TextStyle(color: AdminTema.mutado, fontSize: 13),
               ),
               if (_ocupado) ...[
